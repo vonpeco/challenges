@@ -33,3 +33,6 @@ export function restoreBackupPayload(data: {
   challenges: unknown[]; activeChallengeId?: string; feedPosts: unknown[];
 };
 export function isValidDateOnly(value: unknown): boolean;
+export function previewBackup(current: Record<string, unknown>, incoming: Record<string, unknown>): Array<{label:string;added:number;changed:number;removed:number}>;
+export function addFromBackup(current: Record<string, unknown>, incoming: Record<string, unknown>): Record<string, unknown>;
+export function selectBackupContent(backup:Record<string, unknown>, type:"challenge"|"post", id:string):Record<string, unknown>;
