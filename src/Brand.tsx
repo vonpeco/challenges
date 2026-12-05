@@ -1,4 +1,4 @@
-export const BRAND_TAGLINE = "Your own little anime universe.";
+export const BRAND_TAGLINE = "Your own little anime galaxy.";
 
 export function Brand() {
   return <>
