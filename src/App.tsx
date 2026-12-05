@@ -30,7 +30,21 @@ type CommandAction = "navigate"|"sync"|"new-mission"|"new-category"|"backup"|"co
 type CommandProfile = { id:string; name:string; description?:string };
 type QuickCommand = { id:string; name:string; action:CommandAction; target?:Section; scope:"global"|"profile"; profileId?:string; favorite:boolean; payload?:string };
 type CloudConflict = { version:number; record:CloudWorkspaceRecord };
-const sections: {name:Section;icon:string}[] = [{name:"Anime Feed",icon:"▤"},{name:"Ask Peco",icon:"✉"},{name:"Dashboard",icon:"⌂"},{name:"Config",icon:"⚙"},{name:"Challenges",icon:"▦"},{name:"Stats",icon:"◷"},{name:"Import",icon:"⇧"},{name:"Settings",icon:"☷"}];
+// Lucide-compatible outline SVGs; inline to avoid a new runtime dependency.
+const sections: {name:Section;icon:string}[] = [{name:"Anime Feed",icon:"feed"},{name:"Ask Peco",icon:"mail"},{name:"Dashboard",icon:"house"},{name:"Config",icon:"sliders"},{name:"Challenges",icon:"trophy"},{name:"Stats",icon:"chart"},{name:"Import",icon:"upload"},{name:"Settings",icon:"settings"}];
+const navigationPaths: Record<string,string[]> = {
+ feed:["M4 4h16v16H4z","M8 8h8","M8 12h8","M8 16h5"],
+ mail:["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2","m22 6-10 7L2 6"],
+ house:["m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z","M9 21v-7h6v7"],
+ sliders:["M4 21v-7","M4 10V3","M12 21v-9","M12 8V3","M20 21v-5","M20 12V3","M2 14h4","M10 8h4","M18 16h4"],
+ trophy:["M8 21h8","M12 17v4","M7 4h10v7a5 5 0 0 1-10 0z","M7 6H4v2a4 4 0 0 0 4 4","M17 6h3v2a4 4 0 0 1-4 4"],
+ chart:["M3 3v18h18","M8 16v-3","M13 16V8","M18 16V5"],
+ upload:["M12 16V3","m7 8 5-5 5 5","M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"],
+ settings:["M12 2v3","M12 19v3","M2 12h3","M19 12h3","m5 5 2 2","m17 17 2 2","m5 19 2-2","m17 7 2-2","M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14","M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"]
+};
+function NavigationIcon({name}:{name:string}) {
+ return <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{navigationPaths[name]?.map((d,i)=><path key={i} d={d}/>)}</svg>;
+}
 const isPreviewHost = window.location.hostname.startsWith("awc2027vonpeco-preview-");
 const workerUrl = isPreviewHost || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" ? "https://mal-awc2027-staging.madcapsoru.workers.dev" : "https://mal-awc2027.madcapsoru.workers.dev";
 const cloudWorkerUrl = isPreviewHost || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
@@ -954,7 +968,7 @@ export default function App() {
   const favoriteCommands=visibleCommands.filter(command=>command.favorite);
   return <div className="shell">
     {!isOnline&&<div className="offline-banner">Sin conexión. Tus datos guardados siguen disponibles; MAL y la nube necesitan internet.</div>}
-    <aside className="sidebar"><a className="brand" href="#home" onClick={e=>{e.preventDefault();setActive("Dashboard");}}><span className="brand-mark"><img src={import.meta.env.BASE_URL+"icon.svg"} alt="" width="36" height="36"/></span><span><b>yojohan<i>.</i></b><small>四畳半 · ANIME COLLECTION</small></span></a><div className="side-label">ESPACIO DE TRABAJO</div><nav>{sections.map(s=><button key={s.name} className={active===s.name?"nav active":"nav"} onClick={()=>setActive(s.name)}><span>{s.icon}</span>{s.name}</button>)}</nav><div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div><small className="version">YOJOHAN.</small></aside>
+    <aside className="sidebar"><a className="brand" href="#home" onClick={e=>{e.preventDefault();setActive("Dashboard");}}><span className="brand-mark"><img src={import.meta.env.BASE_URL+"icon.svg"} alt="" width="36" height="36"/></span><span><b>yojohan<i>.</i></b><small>四畳半 · ANIME COLLECTION</small></span></a><div className="side-label">ESPACIO DE TRABAJO</div><nav aria-label="Navegación principal">{sections.map(s=><button key={s.name} className={active===s.name?"nav active":"nav"} aria-current={active===s.name?"page":undefined} onClick={()=>setActive(s.name)}><NavigationIcon name={s.icon}/>{s.name}</button>)}</nav><div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div><small className="version">YOJOHAN.</small></aside>
     <main><header className="topbar"><span>yojohan. <i>/</i> {active}</span><div className="sync"><span className={error?"dot warn":loading?"dot loading":"dot"}/>{error?"Conexión pendiente":loading?"Consultando MAL":"MAL · SOLO LECTURA"}<button onClick={()=>void loadAnime()} aria-label="Actualizar datos desde MAL en modo de solo lectura">↻</button></div></header>
       {!storageWritable&&storageReady&&<div className="notice">El guardado automático está pausado para proteger tus datos locales. No se sobrescribió el contenido que no pudo validarse. Podés recuperar el espacio importando un respaldo válido. <button onClick={()=>setActive("Import")}>Ir a respaldos</button></div>}
       <section className="heading"><div><small>ANIME WATCHING CHALLENGE · 2027</small><h1>{titles[active]}</h1><p>Un espacio personal para organizar y seguir tu recorrido anime.</p></div><span className="edition">● EDICIÓN 2027</span></section>
