@@ -1,0 +1,34 @@
+name: Schedule live integration
+on:
+  push:
+    branches: [feature/anime-schedule]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check live read-only endpoint and cover
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const res = await fetch('https://vonpeco-schedule.madcapsoru.workers.dev/api/schedule', {signal: AbortSignal.timeout(30000)});
+          assert.ok(res.ok, 'Worker HTTP ' + res.status);
+          const data = await res.json();
+          assert.ok(Array.isArray(data) && data.length > 0, 'Expected nonempty schedule');
+          assert.ok(data.some(x => x.title && x.route && Number.isFinite(Date.parse(x.episodeDate)) && x.episodeNumber != null), 'Expected valid airing data');
+          const covers = [...new Set(data.map(x => x.imageVersionRoute).filter(x => typeof x === 'string' && x.length))].slice(0,5);
+          assert.ok(covers.length, 'No cover paths');
+          for (const path of covers) {
+            const url = new URL('https://img.animeschedule.net/production/assets/public/img/' + path);
+            const image = await fetch(url, {signal: AbortSignal.timeout(20000)});
+            assert.ok(image.ok && image.headers.get('content-type')?.startsWith('image/'), 'Invalid cover: ' + image.status);
+            await image.body?.cancel();
+          }
+          console.log('Verified', data.length, 'airings and', covers.length, 'covers');
+          JS
