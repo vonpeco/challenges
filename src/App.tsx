@@ -1023,7 +1023,7 @@ export default function App() {
     <small>Podés asignar varios títulos. La selección se guarda con la consigna y se usa en la validación automática.</small>
   </div>}
   <label className="criteria-assignment-manual">O agregar IDs manualmente<input aria-label={"IDs MAL asignados a consigna "+(index+1)} value={criterion.assignedAnimeIds.join(", ")} onChange={e=>setCriterionAnimeIdsManually(pack.id,criterion.id,e.target.value)} placeholder="Ej. 30, 199, 5114"/></label>
-  <details className="detail">
+  <details className="criteria-candidates">
     <summary>Candidatos ({criterion.candidateAnimeIds?.length??0})</summary>
     <small>Elegí cuáles asignar cuando quieras que cuenten para la consigna.</small>
     <div className="criteria-anime-selected">
