@@ -38,12 +38,14 @@ jobs:
               const response = await page.goto(url+'?verify='+Date.now(), {waitUntil:'domcontentloaded'});
               assert.ok(response?.ok(), 'Public HTML failed');
               console.log('HTML URL:', page.url(), 'SCRIPTS:', await page.locator('script[src]').evaluateAll(s=>s.map(x=>x.src)));
-              const nav = page.getByRole('navigation',{name:'Navegación principal'});
+              const nav = page.getByRole('navigation',{name:'Secciones'});
               try {
                 await nav.getByRole('button',{name:'Schedule',exact:true}).waitFor({state:'visible',timeout:30000});
                 console.log('NAV:', await nav.innerText());
                 await nav.getByRole('button',{name:'Schedule',exact:true}).click();
-                await page.getByRole('heading',{name:'Calendario semanal de emisiones'}).waitFor({state:'visible',timeout:15000});
+                await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor({state:'visible',timeout:15000});
+                await page.getByLabel('Buscar anime').waitFor({state:'visible'});
+                assert.equal(await page.getByLabel('Filtrar por lista MAL').count(),0,'Private MAL filters must not appear publicly');
               } catch (error) {
                 console.log('BODY:', (await page.locator('body').innerText()).slice(0,4000));
                 await page.screenshot({path:'schedule-failure-'+viewport.width+'.png',fullPage:true});

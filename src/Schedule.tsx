@@ -6,7 +6,7 @@ type Airing = {malId?:number;title:string; route:string; romaji?:string; english
 const zone="America/Argentina/Buenos_Aires";
 const dateKey=(d:Date)=>new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
 const time=(d:string)=>new Intl.DateTimeFormat("es-AR",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(d));
-export default function Schedule({entries=[]}:{entries?:readonly MalEntry[]}){
+export default function Schedule({entries=[],publicView=false}:{entries?:readonly MalEntry[];publicView?:boolean}){
  const [items,setItems]=useState<Airing[]>([]);
  const [error,setError]=useState("");
  const [loading,setLoading]=useState(true);
@@ -37,7 +37,7 @@ export default function Schedule({entries=[]}:{entries?:readonly MalEntry[]}){
  const filtered=items.filter(x=>(malFilter==='all'||statusFor(x)===malFilter)&&(!hideChinese||!x.donghua)&&[x.title,x.romaji,x.english].some(t=>t?.toLowerCase().includes(query.toLowerCase()))).sort((a,b)=>Date.parse(a.episodeDate)-Date.parse(b.episodeDate));
  return <section className="panel" style={{minWidth:0}}>
  <div className="panel-head"><div><h2>Schedule</h2><p>Calendario semanal SUB · Argentina (UTC−3)</p></div><button className="secondary" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualizar</button></div>
- <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center",marginBottom:16}}><input aria-label="Buscar anime" placeholder="Buscar anime" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filtrar por lista MAL" value={malFilter} onChange={e=>setMalFilter(e.target.value)}><option value="all">Todos</option><option value="watching">Watching</option><option value="plan_to_watch">Plan to Watch</option></select><label><input type="checkbox" checked={hideChinese} onChange={e=>setHideChinese(e.target.checked)}/> Ocultar donghua</label></div>
+ <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center",marginBottom:16}}><input aria-label="Buscar anime" placeholder="Buscar anime" value={query} onChange={e=>setQuery(e.target.value)}/>{!publicView&&<select aria-label="Filtrar por lista MAL" value={malFilter} onChange={e=>setMalFilter(e.target.value)}><option value="all">Todos</option><option value="watching">Watching</option><option value="plan_to_watch">Plan to Watch</option></select>}<label><input type="checkbox" checked={hideChinese} onChange={e=>setHideChinese(e.target.checked)}/> Ocultar donghua</label></div>
  {loading&&<p role="status">Cargando calendario…</p>}{error&&<p role="alert">No se pudo actualizar: {error}</p>}
  <style>{`.schedule-day-picker{display:none}.schedule-week{display:grid;grid-template-columns:repeat(7,minmax(110px,1fr));gap:6px;min-width:812px}@media(max-width:700px){.schedule-day-picker{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.schedule-week{grid-template-columns:minmax(0,1fr);min-width:0}.schedule-week .schedule-day:not(.schedule-selected){display:none}.schedule-day a{max-width:180px;display:inline-block!important;vertical-align:top;width:46%;margin-right:4%}}`}</style>
  <div className="schedule-day-picker" aria-label="Elegir día">{days.map(day=>{const key=dateKey(day);return <button type="button" key={key} aria-pressed={key===(selectedDay??today)} onClick={()=>setSelectedDay(key)}>{new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"numeric",timeZone:zone}).format(day)}</button>;})}</div>
