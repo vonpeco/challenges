@@ -244,3 +244,7 @@
 .public-progress-track i{background:var(--pub-accent)}
 .public-challenge-heading h2,.public-category-heading h3,.public-stat strong,.public-section-kicker,.public-criterion-number span{color:var(--pub-accent);font-weight:700}
 .public-anime-title{font-weight:600}
+
+.public-identity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--pub-line)}
+.public-identity .brand{margin:0}
+.public-identity p{margin:0;color:#b3aabd;font-size:12px}

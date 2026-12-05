@@ -1,3 +1,4 @@
+import { Brand, BRAND_TAGLINE } from "./Brand";
 import AskPeco from "./AskPeco";
 import { FeedTimeline, type FeedPost } from "./AnimeFeed";
 import { useEffect, useMemo, useState } from "react";
@@ -94,10 +95,22 @@ export default function PublicPage() {
   const assigned = scoped.reduce((total, item) => total + item.anime.length, 0);
   const progress = target ? Math.min(100,Math.round(completed / target * 100)) : 0;
 
-  if (loading) return <main className="public-state">Cargando challenge…</main>;
-  if (error || !publication) return <main className="public-state"><h1>Challenge no disponible</h1><p>{error || "Esta publicación no existe o todavía no fue publicada."}</p></main>;
+  const identity = <header className="public-identity">
+    <div className="brand"><Brand /></div>
+    <p lang="en">{BRAND_TAGLINE}</p>
+  </header>;
+
+  if (loading) return <main className="public-shell">
+    {identity}
+    <p className="public-state" role="status">Cargando publicación…</p>
+  </main>;
+  if (error || !publication) return <main className="public-shell">
+    {identity}
+    <div className="public-state"><h1>Challenge no disponible</h1><p>{error || "Esta publicación no existe o todavía no fue publicada."}</p></div>
+  </main>;
 
   return <main className="public-shell">
+    {identity}
     <MalBanner />
     <nav className="public-challenge-tabs" aria-label="Secciones">{([["feed","Feed"],["challenges","Challenges"],["ask","Ask Peco"]] as const).map(([id,label])=><button key={id} type="button" className={section===id?"active":""} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}>{label}</button>)}</nav>
     {section==="feed"?<>{postId&&<div className="feed-shell"><button type="button" className="feed-chip" onClick={()=>{const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}>← Volver al Feed</button>{!(publication.feedPosts??[]).some(p=>p.visibility!=="private"&&p.draft!==true&&p.id===postId)&&<p className="feed-empty">Esta publicación no está disponible.</p>}</div>}<FeedTimeline likesApi={API} slug={slug} key={postId} posts={(publication.feedPosts??[]).filter(p=>p.visibility!=="private"&&p.draft!==true&&(!postId||p.id===postId))}/></>:section==="ask"?<AskPeco api={API} slug={slug}/>:<>
