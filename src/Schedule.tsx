@@ -15,7 +15,7 @@ export default function Schedule({entries=[],publicView=false}:{entries?:readonl
  const [error,setError]=useState("");
  const [loading,setLoading]=useState(true);
  const [query,setQuery]=useState("");
- const [malFilter,setMalFilter]=useState("all");
+ const [malFilter,setMalFilter]=useState("watching");
  const [hideChinese,setHideChinese]=useState(false);
  const [revision,setRevision]=useState(0);
  const [selectedDay,setSelectedDay]=useState<string|null>(null);
