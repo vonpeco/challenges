@@ -278,3 +278,36 @@
 .public-shell .public-category-heading h3{font-size:16px}
 .public-shell .public-footer{font-size:10px}
 @media(max-width:600px){.public-shell .feed-journal .feed-text{font-size:15px}.public-shell .public-criterion-number,.public-shell .public-anime-title{font-size:11px}.public-shell .public-section-nav button{font-size:12px}}
+
+/* Shared public visual language; keep each section's layout and character. */
+.public-shell{--yo-heading:"Space Grotesk","DM Sans",sans-serif;--yo-body:"DM Sans",sans-serif;--yo-surface:#191720;--yo-control:#211e2b;--yo-border:#332c40;--yo-muted:#aaa4b7;--yo-violet:#a575d9;--yo-violet-light:#c8a6f5;--yo-radius:12px;font-family:var(--yo-body)}
+.public-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:0 2px}
+.public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font:600 24px/1.2 var(--yo-heading);letter-spacing:-.45px;margin:0 0 5px}
+.public-section-heading p,.public-shell .feed-journal-heading p,.public-shell .schedule-header p{font:400 13px/1.45 var(--yo-body);color:var(--yo-muted);margin:0}
+.public-section-heading>svg{color:var(--yo-violet-light);flex-shrink:0}
+.public-shell .public-challenge-heading h2,.public-shell .public-category-heading h3,.public-shell .public-stat strong,.public-shell .public-year,.public-shell .ask-public>h3,.public-shell .ask-retro-body h4,.public-shell .mal-banner-formats b,.public-shell .mal-profile-name>strong{font-family:var(--yo-heading);font-weight:600}
+.public-shell .public-challenge-heading h2{font-size:23px}.public-shell .public-category-heading h3{font-size:16px}.public-shell .public-stat strong{font-size:25px}.public-shell .public-stat-label{font-size:10px}
+.public-shell .public-stats{border:1px solid var(--yo-border);border-radius:var(--yo-radius);background:var(--yo-surface);overflow:hidden}
+.public-shell .public-stat,.public-shell .public-stat-featured{border-right-color:var(--yo-border);background:transparent}
+.public-shell .public-stat-featured{background:#242030}
+.public-shell .public-challenge-tabs,.public-shell .public-filters{border-color:var(--yo-border);gap:3px}
+.public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-family:var(--yo-body);font-size:13px;min-height:38px}
+.public-shell .public-challenge-tabs button.active,.public-shell .public-filters button.active{color:var(--yo-violet-light);border-bottom-color:var(--yo-violet);background:transparent}
+.public-shell .feed-journal{--journal-border:var(--yo-border);--journal-surface:var(--yo-surface);--journal-control:var(--yo-control);--journal-accent:var(--yo-violet-light)}
+.public-shell .feed-journal .feed-post{border-radius:var(--yo-radius)}
+.public-shell .schedule-panel{--sch-border:var(--yo-border);--sch-surface:var(--yo-control);--sch-accent:var(--yo-violet-light);--sch-muted:var(--yo-muted);background:var(--yo-surface);border-color:var(--yo-border);border-radius:var(--yo-radius)}
+.public-shell .schedule-panel button,.public-shell .schedule-panel select,.public-shell .schedule-panel input:not([type=checkbox]){font-size:13px}
+.public-shell .schedule-range strong{font-family:var(--yo-heading);font-size:15px}
+.public-shell .schedule-range small{font-size:12px}
+.public-shell .schedule-toggle{font-size:13px}
+.public-shell .schedule-navigation{background:var(--yo-control);border-radius:var(--yo-radius)}
+.public-shell .schedule-header h2{color:var(--pub-text)}
+.public-shell .ask-public>h3{font-size:17px;line-height:1.4}
+.public-shell .ask-public .ask-retro{border-radius:var(--yo-radius)}
+.public-shell .ask-compose .ask-retro-body>p{font-size:13px}
+.public-shell .ask-compose textarea{font-size:15px;border-radius:8px}
+.public-shell .ask-compose-send{font-size:14px;min-height:36px;border-radius:8px}
+.public-shell .ask-retro-answer{font-size:15px}
+.public-shell .ask-retro-body h4{font-size:18px}
+.public-shell .public-section-content :is(button,input,select,a,textarea,summary):focus-visible{outline:2px solid var(--yo-violet-light);outline-offset:2px}
+@media(max-width:620px){.public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font-size:22px}.public-shell .public-stat strong{font-size:21px}.public-shell .public-stat-label{font-size:9px}.public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-size:12px}.public-shell .schedule-range strong{font-size:12px}.public-shell .schedule-range small{font-size:11px}.public-shell .schedule-panel .schedule-day-picker button{font-size:11px}.public-shell .ask-retro-answer{font-size:14px}}
