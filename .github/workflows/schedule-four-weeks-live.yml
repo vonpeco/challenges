@@ -1,0 +1,35 @@
+name: Schedule four weeks live
+on:
+  pull_request:
+    paths: ['src/Schedule.tsx','workers/schedule/**','.github/workflows/schedule-four-weeks-live.yml']
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --input-type=module <<'JS'
+          const dateKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+          const start=new Date(dateKey(new Date())+'T12:00:00Z');
+          start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+          let passed=true;
+          for(let offset=0;offset<4;offset++){
+            const monday=new Date(start);monday.setUTCDate(monday.getUTCDate()+7*offset);
+            const sunday=new Date(monday);sunday.setUTCDate(sunday.getUTCDate()+6);
+            const thursday=new Date(monday);thursday.setUTCDate(thursday.getUTCDate()+3);
+            const year=thursday.getUTCFullYear(),week=Math.ceil(((Date.UTC(year,thursday.getUTCMonth(),thursday.getUTCDate())-Date.UTC(year,0,1))/86400000+1)/7);
+            const url='https://vonpeco-schedule.madcapsoru.workers.dev/api/schedule'+(offset?'?year='+year+'&week='+week:'');
+            try{
+              const response=await fetch(url);if(!response.ok)throw Error('HTTP '+response.status);
+              const data=await response.json();
+              if(!Array.isArray(data)||!data.length)throw Error('Missing timetable');
+              const matching=data.filter(x=>typeof x.title==='string'&&typeof x.episodeNumber==='number'&&Number.isFinite(Date.parse(x.episodeDate))&&dateKey(new Date(x.episodeDate))>=dateKey(monday)&&dateKey(new Date(x.episodeDate))<=dateKey(sunday));
+              console.log(year,week,'matching rows',matching.length,'total',data.length);
+              if(!matching.length)throw Error('Wrong week returned');
+            }catch(e){console.error(year,week,e.message);passed=false;}
+          }
+          if(!passed)process.exitCode=1;
+          JS
