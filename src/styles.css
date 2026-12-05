@@ -287,3 +287,8 @@
 .criteria-pack-panel details.criteria-saved-item>summary{display:flex;justify-content:flex-start;flex-wrap:wrap;gap:12px;padding:12px 0;cursor:pointer}
 .criteria-pack-panel details.criteria-saved-item>summary small{margin:0;text-align:left}
 .criteria-pack-panel details.criteria-saved-item>div,.criteria-pack-panel details.criteria-saved-item>p,.criteria-pack-panel details.criteria-saved-item>details{width:100%;max-width:none;margin-left:0;margin-right:0;min-width:0;text-align:left}
+
+.backup-preview-table{overflow-x:auto}
+.backup-preview-table table{width:100%;border-collapse:collapse;text-align:left}
+.backup-preview-table caption{text-align:left;color:var(--muted);padding:6px 0}
+.backup-preview-table th,.backup-preview-table td{padding:7px 10px;border-bottom:1px solid var(--line)}

@@ -80,12 +80,12 @@ test("local workspace survives reload and exports a valid backup", async ({ page
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("button", { name: "Import" }).click();
-  page.once("dialog", dialog => dialog.accept());
   await page.locator(".import-file input[type=file]").setInputFiles({
     name: "awc2027-test-backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup))
   });
+  await page.getByRole("button", { name: "Agregar desde el respaldo" }).click();
   await openChallenges(page);
   await expect(page.getByText("Misión de prueba E2E")).toBeVisible();
 });
@@ -1031,6 +1031,8 @@ test("cloud sync UI uploads only encrypted workspace data", async ({ page }) => 
 
 
 test("cloud sync surfaces local/remote conflicts and requires a choice before upload", async ({ page }) => {
+  const secret="d".repeat(64);
+  const remoteRecord=await encryptWorkspace({categories:[],missions:[],externalEntries:[],cachedEntries:[]},secret);
   let uploadBody = null;
   await page.route(cloudOrigin + "/api/workspace**", route => {
     if (route.request().method() === "GET") {
@@ -1042,8 +1044,8 @@ test("cloud sync surfaces local/remote conflicts and requires a choice before up
           record: {
             version: 1,
             updatedAt: "2026-12-01T00:00:00.000Z",
-            iv: "aWlpaWlpaWlpaWlp",
-            ciphertext: "Y2lwaGVydGV4dA=="
+            iv: remoteRecord.iv,
+            ciphertext: remoteRecord.ciphertext
           }
         })
       });
@@ -1071,7 +1073,8 @@ test("cloud sync surfaces local/remote conflicts and requires a choice before up
   await page.getByRole("button", { name: "Guardar misión", exact: true }).click();
 
   await page.locator("button.nav").filter({ hasText: "Settings" }).click();
-  await page.getByRole("button", { name: "Generar código nuevo" }).click();
+  await page.getByPlaceholder("ID.secreto · pegá tu código en otro dispositivo").fill("a".repeat(32)+"."+secret);
+  await page.getByRole("button", { name: "Guardar código" }).click();
   await expect(page.locator(".cloud-conflict")).toContainText("Hay dos versiones diferentes");
   await expect(page.getByRole("button", { name: "Usar versión de la nube" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Conservar este dispositivo" })).toBeVisible();
@@ -1249,4 +1252,57 @@ test("90s candidates persist and count as assignments only when selected", async
   await expect(page.getByText("Candidatos (1)")).toBeVisible();
   await page.getByRole("button",{name:"Quitar candidato MAL #123"}).click();
   await expect(first.getByText("Candidatos (0)")).toBeVisible();
+});
+
+test("backup preview protects historical challenges and restores them from the local history", async ({page})=>{
+  const current={id:"awc-2025",name:"AWC 2025",kind:"annual",status:"completed",year:2025};
+  const incoming={id:"awc-2026",name:"AWC 2026",kind:"annual",status:"completed",year:2026};
+  const feedPost={id:"keep-post",createdAt:"2026-01-01T00:00:00.000Z",text:"Conservar este post",visibility:"public",spoiler:false};
+  await page.addInitScript(({workspaceKey,current,feedPost})=>{
+    if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
+      challenges:[current],feedPosts:[feedPost]
+    }));
+  },{workspaceKey,current,feedPost});
+  await page.goto("./");
+  async function openImport() {
+    await page.locator("button.nav").filter({hasText:"Import"}).click();
+  }
+  const importFile=()=>page.locator(".import-file input[type=file]").setInputFiles({
+    name:"anterior.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({format:"awc2027-backup",version:1,challenges:[incoming],categories:[],missions:[],externalEntries:[]}))
+  });
+  const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),workspaceKey);
+  await openImport();
+  await importFile();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeVisible();
+  await expect(page.getByRole("row",{name:/Publicaciones y borradores/})).toHaveText(/Publicaciones y borradores001/);
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).challenges.map(item=>item.id)).toEqual(expect.arrayContaining([current.id,incoming.id]));
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+
+  await importFile();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Reemplazar todo",exact:true}).click();
+  await expect(page.getByText("Antes de reemplazar el espacio", {exact:true})).toBeVisible();
+  expect((await stored()).feedPosts).toEqual([]);
+  await page.reload();
+  await openImport();
+  const checkpoint=page.getByText("Antes de reemplazar el espacio",{exact:true});
+  await expect(checkpoint).toBeVisible();
+  const review=checkpoint.locator("xpath=ancestor::div[contains(@class,'detail')]").getByRole("button",{name:"Revisar copia"});
+  await review.click();
+  await page.getByLabel("Qué agregar").selectOption("post/"+feedPost.id);
+  await expect(page.getByRole("button",{name:"Reemplazar todo",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  expect((await stored()).challenges.map(item=>item.id)).not.toContain(current.id);
+  await review.click();
+  await page.getByLabel("Qué agregar").selectOption("challenge/"+current.id);
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  expect((await stored()).challenges.map(item=>item.id)).toEqual(expect.arrayContaining([current.id,incoming.id]));
 });

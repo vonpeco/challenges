@@ -207,3 +207,69 @@ export function restoreBackupPayload(data) {
     activeChallengeId: data.activeChallengeId
   };
 }
+
+const portableCollections = [
+  ["challenges","Challenges"],["criteriaPacks","Paquetes de consignas"],["categories","Categorías"],
+  ["missions","Misiones"],["feedPosts","Publicaciones y borradores"],["externalEntries","Anime externos"],
+  ["cachedEntries","Caché de MyAnimeList"],["ruleTemplates","Plantillas"],["activityLog","Actividad"],
+  ["profiles","Perfiles"],["commands","Comandos"],["dateOverrides","Fechas editadas"]
+];
+
+function portableRecords(backup,key) {
+  if(key==="dateOverrides") return new Map(Object.entries(backup[key]??{}));
+  return new Map((backup[key]??[]).map(record=>[record.id??record.node.id,record]));
+}
+
+export function previewBackup(current,incoming) {
+  const summarize=(label,before,after)=>({
+    label,
+    added:[...after.keys()].filter(id=>!before.has(id)).length,
+    changed:[...after].filter(([id,item])=>before.has(id)&&JSON.stringify(before.get(id))!==JSON.stringify(item)).length,
+    removed:[...before.keys()].filter(id=>!after.has(id)).length
+  });
+  const criteria=backup=>new Map((backup.criteriaPacks??[]).flatMap(pack=>
+    pack.criteria.map(item=>[JSON.stringify([pack.id,item.id]),item])));
+  return [
+    ...portableCollections.map(([key,label])=>summarize(label,portableRecords(current,key),portableRecords(incoming,key))),
+    summarize("Consignas",criteria(current),criteria(incoming))
+  ].filter(row=>row.added||row.changed||row.removed);
+}
+
+export function addFromBackup(current,incoming) {
+  const combined={...current};
+  for(const [key] of portableCollections) {
+    const before=portableRecords(current,key),after=portableRecords(incoming,key);
+    if(key==="criteriaPacks"){
+      for(const [id,pack] of before) {
+        const incomingPack=after.get(id);
+        if(!incomingPack||incomingPack.challengeId!==pack.challengeId)continue;
+        const existingIds=new Set(pack.criteria.map(item=>item.id));
+        before.set(id,{...pack,criteria:[...pack.criteria,...incomingPack.criteria.filter(item=>!existingIds.has(item.id))]});
+      }
+    }
+    for(const [id,item] of after) if(!before.has(id))before.set(id,item);
+    combined[key]=key==="dateOverrides"?Object.fromEntries(before):[...before.values()];
+  }
+  return combined;
+}
+
+export function selectBackupContent(backup, type, id) {
+  const subset={format:backup.format,version:backup.version,categories:[],missions:[],externalEntries:[]};
+  if(type==="post") {
+    return {...subset,feedPosts:(backup.feedPosts??[]).filter(post=>post.id===id)};
+  }
+  const challenges=(backup.challenges??[]).filter(challenge=>challenge.id===id);
+  const criteriaPacks=(backup.criteriaPacks??[]).filter(pack=>pack.challengeId===id);
+  const categories=(backup.categories??[]).filter(category=>category.challengeId===id);
+  const categoryIds=new Set(categories.map(category=>category.id));
+  const missions=(backup.missions??[]).filter(mission=>categoryIds.has(mission.categoryId));
+  const animeIds=new Set([
+    ...missions.flatMap(mission=>mission.assignedAnimeIds??[]),
+    ...criteriaPacks.flatMap(pack=>pack.criteria.flatMap(item=>[...item.assignedAnimeIds,...(item.candidateAnimeIds??[])]))
+  ]);
+  return {...subset,challenges,criteriaPacks,categories,missions,
+    ruleTemplates:backup.ruleTemplates??[],
+    externalEntries:(backup.externalEntries??[]).filter(entry=>animeIds.has(entry.node.id)),
+    cachedEntries:(backup.cachedEntries??[]).filter(entry=>animeIds.has(entry.node.id))
+  };
+}

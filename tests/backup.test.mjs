@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateBackup, validateStoredWorkspace } from "../src/backup.js";
+import { validateBackup, validateStoredWorkspace, previewBackup, addFromBackup } from "../src/backup.js";
 
 const checks = {
   isCategory: x => !!x && typeof x.id === "string" && typeof x.name === "string",
@@ -238,3 +238,18 @@ test("rejects criteria packs that point to missing challenges or malformed crite
 });
 
  test("feed projection excludes private posts and rejects invalid or duplicate posts",async()=>{const {publicFeed}=await import("../src/animeFeed.js");const a={id:"a",text:"secret",createdAt:"2026-12-01T00:00:00.000Z",visibility:"private",spoiler:false};const b={...a,id:"b",text:"public",visibility:"public"};assert.deepEqual(publicFeed([a,b]).map(p=>p.id),["b"]);const data=valid();data.feedPosts=[a,b];assert.equal(validateBackup(data,checks).ok,true);assert.equal(validateStoredWorkspace({...stored(),feedPosts:[a,a]},checks).ok,false);assert.equal(validateBackup({...data,feedPosts:[{...b,episode:-1}]},checks).ok,false);});
+
+test("adding an older backup preserves an edited criterion and a post absent from the import",()=>{
+  const pack={id:"medium",challengeId:"90s-decade",criteria:[{id:"tv",notes:"actual"}]};
+  const post={id:"published",text:"Actual"};
+  const current={criteriaPacks:[pack],feedPosts:[post]};
+  const incoming={criteriaPacks:[{...pack,criteria:[{id:"tv",notes:"anterior"},{id:"ova",notes:""}]}]};
+  const preview=previewBackup(current,incoming);
+  assert.deepEqual(preview.find(row=>row.label==="Consignas"),{label:"Consignas",added:1,changed:1,removed:0});
+  assert.deepEqual(preview.find(row=>row.label==="Publicaciones y borradores"),
+    {label:"Publicaciones y borradores",added:0,changed:0,removed:1});
+  const merged=addFromBackup(current,incoming);
+  assert.deepEqual(merged.criteriaPacks[0].criteria,[pack.criteria[0],incoming.criteriaPacks[0].criteria[1]]);
+  assert.deepEqual(merged.feedPosts,[post]);
+  assert.equal(pack.criteria.length,1);
+});
