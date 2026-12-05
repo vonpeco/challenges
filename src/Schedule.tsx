@@ -37,7 +37,14 @@ export default function Schedule({entries=[],publicView=false}:{entries?:readonl
  const anchor=new Date(today+"T12:00:00Z");
  anchor.setUTCDate(anchor.getUTCDate()-((anchor.getUTCDay()+6)%7));
  const days=Array.from({length:7},(_,i)=>{const d=new Date(anchor);d.setUTCDate(d.getUTCDate()+i);return d;});
- const statusFor=(x:Airing)=>{if(typeof x.malId==='number')return filterEntries.find(e=>e.node?.id===x.malId)?.list_status?.status;const titles=[x.title,x.romaji,x.english].filter((t):t is string=>!!t).map(normalize);const matches=filterEntries.filter(e=>e.node&&[e.node.title,e.node.alternative_titles?.en,e.node.alternative_titles?.ja,...(e.node.alternative_titles?.synonyms??[])].some(t=>!!t&&titles.includes(normalize(t))));return matches.length===1?matches[0].list_status?.status:undefined;};
+ const statusFor=(x:Airing)=>{
+ const id=Number(x.malId);
+ if(Number.isSafeInteger(id)&&id>0)return filterEntries.find(e=>e.node?.id===id)?.list_status?.status;
+ const canonical=(s:string)=>normalize(s).replace(/(\d+)(?:st|nd|rd|th)\s+season\b/g,"season $1").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ const titles=[x.title,x.romaji,x.english,x.route].filter((t):t is string=>typeof t==="string"&&!!t).map(t=>canonical(t.replace(/-/g," "))).filter(Boolean);
+ const matches=filterEntries.filter(e=>e.node&&[e.node.title,e.node.alternative_titles?.en,e.node.alternative_titles?.ja,...(e.node.alternative_titles?.synonyms??[])].some(t=>typeof t==="string"&&titles.includes(canonical(t))));
+ return matches.length===1?matches[0].list_status?.status:undefined;
+ };
  const filtered=items.filter(x=>(malFilter==='all'||statusFor(x)===malFilter)&&(!hideChinese||!x.donghua)&&[x.title,x.romaji,x.english].some(t=>t?.toLowerCase().includes(query.toLowerCase()))).sort((a,b)=>Date.parse(a.episodeDate)-Date.parse(b.episodeDate));
  return <section className="panel" style={{minWidth:0}}>
  <div className="panel-head"><div><h2>Schedule</h2><p>Calendario semanal SUB · Argentina (UTC−3)</p></div><button className="secondary" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualizar</button></div>
