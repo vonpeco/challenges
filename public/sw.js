@@ -1,4 +1,4 @@
-const CACHE_NAME = "vonpeco-challenges-shell-v3";
+const CACHE_NAME = "vonpeco-challenges-shell-v4";
 const CACHE_PREFIX = "vonpeco-challenges-shell-";
 const BASE = new URL(self.registration.scope).pathname;
 const SHELL = [BASE, BASE + "manifest.webmanifest", BASE + "icon.svg"];
@@ -12,7 +12,7 @@ function isAppRequest(url) {
 async function networkFirst(request, cacheKey = request) {
   const cache = await caches.open(CACHE_NAME);
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "no-store" });
     if (response.ok && response.type !== "opaque") {
       await cache.put(cacheKey, response.clone());
     }
