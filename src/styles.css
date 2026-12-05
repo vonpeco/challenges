@@ -292,3 +292,7 @@
 .backup-preview-table table{width:100%;border-collapse:collapse;text-align:left}
 .backup-preview-table caption{text-align:left;color:var(--muted);padding:6px 0}
 .backup-preview-table th,.backup-preview-table td{padding:7px 10px;border-bottom:1px solid var(--line)}
+
+.challenge-order{margin:12px 0;text-align:left}
+.challenge-order summary{cursor:pointer}
+.challenge-order ol{list-style:none;margin:0;padding:0}
