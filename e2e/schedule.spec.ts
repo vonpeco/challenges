@@ -55,3 +55,33 @@ test("Schedule filters existing MAL list by ID and rejects ambiguous titles",asy
  await expect(page.getByRole("link",{name:/Pending anime/})).toBeVisible();
  await expect(page.getByRole("link",{name:/ID match/})).toHaveCount(0);
 });
+
+test("Schedule navigates four weeks across ISO year boundary and keeps Watching",async ({page})=>{
+ await page.clock.setFixedTime(new Date("2026-12-26T12:00:00Z"));
+ await page.route("**/api/animelist?*",route=>route.fulfill({json:{data:[{node:{id:101,title:"Future anime"},list_status:{status:"watching"}}],paging:{}}}));
+ await page.route("**/api/schedule*",route=>{
+  const url=new URL(route.request().url());
+  const key=url.searchParams.has("week")?url.searchParams.get("year")+"-"+url.searchParams.get("week"):"current";
+  const dates:Record<string,string>={"current":"2026-12-26","2026-53":"2026-12-28","2027-1":"2027-01-04","2027-2":"2027-01-11"};
+  return route.fulfill({json:dates[key]?[{title:"Future anime",malId:101,route:"future",episodeDate:dates[key]+"T12:00:00Z",episodeNumber:1}]:[]});
+ });
+ await page.goto("./");
+ await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
+ const next=page.getByRole("button",{name:"Semana siguiente"});
+ const prev=page.getByRole("button",{name:"Semana anterior"});
+ await expect(prev).toBeDisabled();
+ await expect(page.getByLabel("Filtrar por lista MAL")).toHaveValue("watching");
+ await expect(page.getByRole("link",{name:/Future anime/})).toBeVisible();
+ for(const label of ["Próxima semana","En 2 semanas","En 3 semanas"]){
+  await next.click();
+  await expect(page.getByText(label,{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Future anime/})).toBeVisible();
+  await expect(page.getByLabel("Filtrar por lista MAL")).toHaveValue("watching");
+ }
+ await expect(next).toBeDisabled();
+ await prev.click();
+ await expect(page.getByText("En 2 semanas",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Hoy",exact:true}).click();
+ await expect(prev).toBeDisabled();
+ await expect(page.getByText("Semana actual",{exact:true})).toBeVisible();
+});
