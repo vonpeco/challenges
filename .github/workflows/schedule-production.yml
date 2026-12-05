@@ -45,7 +45,13 @@ jobs:
                 await nav.getByRole('button',{name:'Schedule',exact:true}).click();
                 await page.getByRole('heading',{name:'Schedule',exact:true}).waitFor({state:'visible',timeout:15000});
                 await page.getByLabel('Buscar anime').waitFor({state:'visible'});
-                assert.equal(await page.getByLabel('Filtrar por lista MAL').count(),0,'Private MAL filters must not appear publicly');
+                const filter=page.getByLabel('Filtrar por lista MAL');
+                await filter.waitFor({state:'visible'});
+                await page.waitForFunction(()=>!document.querySelector('[aria-label="Filtrar por lista MAL"]')?.disabled,{},{timeout:60000});
+                await filter.selectOption('watching');
+                assert.equal(await filter.inputValue(),'watching');
+                await filter.selectOption('plan_to_watch');
+                assert.equal(await filter.inputValue(),'plan_to_watch');
               } catch (error) {
                 console.log('BODY:', (await page.locator('body').innerText()).slice(0,4000));
                 await page.screenshot({path:'schedule-failure-'+viewport.width+'.png',fullPage:true});
