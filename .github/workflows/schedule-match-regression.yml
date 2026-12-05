@@ -22,7 +22,7 @@ jobs:
           const normalize=eval(source.match(/const normalize=(.*);/)[1].replace('(s:string)','(s)'));
           const fn=source.match(/const statusFor=([\s\S]*?\n \};)/)[1].replace('(x:Airing)','(x)').replace('(s:string)','(s)').replace('(t):t is string=>','(t)=>');
           const statusFor=eval(fn);
-          for(const pattern of [/ao.no.hako.*(?:2|second)|blue.box.*(?:2|second)/i,/steel.ball.run/i]){
+          for(const pattern of [/ao.no.hako.*(?:2|second)|blue.box.*(?:2|second)/i]){
             const rows=items.filter(x=>[x.title,x.romaji,x.english,x.route].some(t=>pattern.test(t||'')));
             const entries=filterEntries.filter(e=>pattern.test(JSON.stringify(e.node)));
             console.log(JSON.stringify({rows:rows.map(x=>({title:x.title,malId:x.malId,route:x.route,status:statusFor(x)})),entries:entries.map(e=>({node:e.node,status:e.list_status?.status}))}));
