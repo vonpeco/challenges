@@ -39,7 +39,7 @@ test("brands the opening screen before the app loads", async ({ page }) => {
   const loading = page.getByRole("status");
   await expect(loading).toContainText("yojohan.");
   await expect(loading).toContainText("四畳半");
-  await expect(loading).toContainText("Your own little anime universe.");
+  await expect(loading).toContainText("Your own little anime galaxy.");
   await expect.poll(() => loading.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
@@ -53,7 +53,7 @@ test("public deep links resolve the brand and existing PWA identity", async ({ p
   await expect(brand).toContainText("yojohan.");
   await expect(page.locator(".public-footer")).toContainText("yojohan. · 四畳半");
   await expect(brand.locator("[lang=ja]")).toHaveText("四畳半");
-  await expect(brand).toContainText("Your own little anime universe.");
+  await expect(brand).toContainText("Your own little anime galaxy.");
   await expect.poll(() => brand.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Challenges", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Challenge publicado" })).toBeVisible();
@@ -64,7 +64,7 @@ test("public deep links resolve the brand and existing PWA identity", async ({ p
   expect(await manifest.json()).toMatchObject({
     name: "yojohan.",
     short_name: "yojohan.",
-    description: "Your own little anime universe.",
+    description: "Your own little anime galaxy.",
     id: "./",
     start_url: "./",
     scope: "./"
