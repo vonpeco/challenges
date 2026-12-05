@@ -37,6 +37,7 @@ const cloudWorkerUrl = isPreviewHost || window.location.hostname === "localhost"
   ? "https://awc2027-sync-staging.madcapsoru.workers.dev"
   : "https://vonpeco-challenges-sync.madcapsoru.workers.dev";
 const storageKey = "awc2027-vonpeco-workspace-v1";
+const criteriaDifficultyKey = storageKey+".90s-difficulty";
 function isRecord(value:unknown):value is Record<string,any>{return typeof value==="object"&&value!==null&&!Array.isArray(value);}
 function isEntry(value:unknown):boolean{return isRecord(value)&&isRecord(value.node)&&Number.isInteger(value.node.id)&&value.node.id>0&&typeof value.node.title==="string";}
 function isCategory(value:unknown):boolean{return isRecord(value)&&typeof value.id==="string"&&!!value.id.trim()&&typeof value.name==="string"&&!!value.name.trim()&&(value.challengeId===undefined||typeof value.challengeId==="string");}
@@ -125,7 +126,13 @@ export default function App() {
   const [feedPosts,setFeedPosts] = useState<FeedPost[]>([]);
   const [challenges,setChallenges] = useState<Challenge[]>([]);
   const [criteriaPacks,setCriteriaPacks] = useState<CriteriaPack[]>([]);
-  const [criteriaDifficultyDraft,setCriteriaDifficultyDraft] = useState<"easy"|"medium"|"hard">("easy");
+  const [criteriaDifficultyDraft,setCriteriaDifficultyDraft] = useState<"easy"|"medium"|"hard">(()=>{
+    try {
+      const previous=localStorage.getItem(criteriaDifficultyKey);
+      if(previous==="medium"||previous==="hard")return previous;
+    } catch {}
+    return "easy";
+  });
   const [showCustomCriterionForm,setShowCustomCriterionForm] = useState(false);
   const [customCriterionTitle,setCustomCriterionTitle] = useState("");
   const [customCriterionGroup,setCustomCriterionGroup] = useState("");
@@ -273,6 +280,9 @@ export default function App() {
   }
   useEffect(() => { const online=()=>setIsOnline(true);const offline=()=>setIsOnline(false);window.addEventListener("online",online);window.addEventListener("offline",offline);return ()=>{window.removeEventListener("online",online);window.removeEventListener("offline",offline);}; }, []);
   useEffect(() => { if (storageReady) void loadAnime(); }, [storageReady]);
+  useEffect(()=>{
+    try { localStorage.setItem(criteriaDifficultyKey,criteriaDifficultyDraft); } catch {}
+  },[criteriaDifficultyDraft]);
   useEffect(() => {
     if (!storageReady) return;
     const knownIds = new Set([...entries, ...externalEntries].map(entry => entry.node?.id).filter((id): id is number => typeof id === "number" && Number.isInteger(id)));
