@@ -51,6 +51,7 @@ test("public deep links resolve the brand and existing PWA identity", async ({ p
   await page.goto("./share/vonpeco-challenges");
   const brand = page.locator(".public-identity");
   await expect(brand).toContainText("yojohan.");
+  await expect(page.locator(".public-footer")).toContainText("yojohan. · 四畳半");
   await expect(brand.locator("[lang=ja]")).toHaveText("四畳半");
   await expect(brand).toContainText("Your own little anime universe.");
   await expect.poll(() => brand.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
