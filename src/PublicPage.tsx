@@ -169,6 +169,6 @@ export default function PublicPage() {
       {!visibleCriteria.length && !(nineties && unselected>0 && (selectedDifficulty==="all" || selectedDifficulty==="pending_validation")) && <p className="public-empty">No hay consignas para este estado.</p>}
     </>}
     </>}
-    <footer className="public-footer"><span>VONPECO · ANIME CHALLENGES</span><span>Actualizado {publication.updatedAt ? new Date(publication.updatedAt).toLocaleDateString("es-AR") : "recientemente"}</span></footer>
+    <footer className="public-footer"><span>yojohan. · <span lang="ja">四畳半</span></span><span>Actualizado {publication.updatedAt ? new Date(publication.updatedAt).toLocaleDateString("es-AR") : "recientemente"}</span></footer>
   </main>;
 }
