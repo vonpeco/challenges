@@ -8,6 +8,8 @@ test("Schedule displays Argentina times, delays and filters", async ({page})=>{
  ]}));
  await page.goto("./");
  await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
+ await expect(page.getByLabel("Filtrar por lista MAL")).toHaveValue("watching");
+ await page.getByLabel("Filtrar por lista MAL").selectOption("all");
  await expect(page.getByRole("link",{name:/PSYREN/})).toBeVisible();
  await expect(page.getByRole("link",{name:/PSYREN/})).toContainText("11:30");
  await expect(page.getByRole("link",{name:/PSYREN/})).toContainText("RETRASADO");
@@ -30,6 +32,7 @@ test("Schedule reports Worker failure",async ({page})=>{
  await page.route("**/api/schedule",route=>route.fulfill({json:[{title:"Monday anime",route:"monday",episodeDate:"2026-11-30T12:00:00Z",episodeNumber:1}]}));
  await page.goto("./");
  await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
+ await page.getByLabel("Filtrar por lista MAL").selectOption("all");
  const picker=page.locator(".schedule-day-picker");
  await expect(picker).toBeVisible();
  await expect(picker.locator("button")).toHaveCount(7);
@@ -45,7 +48,7 @@ test("Schedule filters existing MAL list by ID and rejects ambiguous titles",asy
  await page.goto("./");
  await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
  const filter=page.getByLabel("Filtrar por lista MAL");
- await filter.selectOption("watching");
+ await expect(filter).toHaveValue("watching");
  await expect(page.getByRole("link",{name:/ID match/})).toBeVisible();
  await expect(page.getByRole("link",{name:/Ambiguous/})).toHaveCount(0);
  await filter.selectOption("plan_to_watch");
