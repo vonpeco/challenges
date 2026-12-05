@@ -1206,20 +1206,27 @@ test("90s candidates persist and count as assignments only when selected", async
     if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
       challenges:[{id:"90s-decade",name:"90's Decade",kind:"permanent",status:"active"}],
       criteriaPacks:[{id:"test-90s",challengeId:"90s-decade",title:"Test 90s",originalText:"TV",createdAt:now,updatedAt:now,
-        criteria:[{id:"test-tv",order:0,title:"TV de prueba",sourceText:"TV",group:"TV",difficulty:["easy"],
-          validationMode:"manual",automaticRule:null,status:"not_started",assignedAnimeIds:[],notes:"",evidenceIds:[]}]}]
+        criteria:[{id:"test-tv",order:0,title:"TV de prueba",sourceText:"TV",group:"TV",difficulty:["medium"],
+          validationMode:"manual",automaticRule:null,status:"not_started",assignedAnimeIds:[],notes:"",evidenceIds:[]},
+          {id:"test-ova",order:1,title:"OVA de prueba",sourceText:"OVA",group:"OVA",difficulty:["medium"],
+           validationMode:"manual",automaticRule:null,status:"completed",assignedAnimeIds:[789],notes:"Progreso anterior",evidenceIds:[]}]}]
     }));
   },{workspaceKey,now});
   await page.route(malOrigin+"/api/anime/**",route=>route.fulfill({status:404,json:{}}));
   const open90s=async()=>{
     await page.locator("button.nav").filter({hasText:"Challenges"}).click();
     await page.locator(".challenge-row").filter({hasText:"90's Decade"}).locator(".command-actions button").first().click();
-    await page.getByText(/Candidatos \(/).click();
+
   };
   await page.goto("./");
   await open90s();
+  await page.getByRole("button",{name:/Medium 25/}).click();
+  const medium=page.locator(".criteria-saved-item").filter({hasText:"Test 90s"});
+  const first=medium.locator(".criteria-saved-row").first();
+  const second=medium.locator(".criteria-saved-row").last();
+  await first.getByText("Candidatos (0)").click();
   const input=page.getByRole("spinbutton",{name:"ID MAL del candidato para TV de prueba"});
-  const summary=await page.getByText("Candidatos (0)").boundingBox();
+  const summary=await first.getByText("Candidatos (0)").boundingBox();
   const field=await input.boundingBox();
   expect(summary).not.toBeNull();
   expect(field).not.toBeNull();
@@ -1229,13 +1236,17 @@ test("90s candidates persist and count as assignments only when selected", async
     await input.fill(id);
     await page.getByRole("button",{name:"Guardar candidato",exact:true}).click();
   }
-  await expect(page.getByLabel(/IDs MAL asignados/)).toHaveValue("");
+  await expect(first.getByLabel(/IDs MAL asignados/)).toHaveValue("");
+  await expect(second.getByLabel(/IDs MAL asignados/)).toHaveValue("789");
+  await expect(second.getByLabel(/Estado de consigna/)).toHaveValue("completed");
   await page.reload();
   await open90s();
-  await expect(page.getByText("Candidatos (2)")).toBeVisible();
+  await expect(medium).toBeVisible();
+  await expect(second.getByLabel(/IDs MAL asignados/)).toHaveValue("789");
+  await first.getByText("Candidatos (2)").click();
   await page.getByRole("button",{name:"Asignar MAL #456"}).click();
-  await expect(page.getByLabel(/IDs MAL asignados/)).toHaveValue("456");
+  await expect(first.getByLabel(/IDs MAL asignados/)).toHaveValue("456");
   await expect(page.getByText("Candidatos (1)")).toBeVisible();
   await page.getByRole("button",{name:"Quitar candidato MAL #123"}).click();
-  await expect(page.getByText("Candidatos (0)")).toBeVisible();
+  await expect(first.getByText("Candidatos (0)")).toBeVisible();
 });
