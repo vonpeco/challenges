@@ -1,3 +1,6 @@
+import { ChartNoAxesColumn, House, Mail, Newspaper, Settings, SlidersHorizontal, Trophy, Upload, type LucideIcon } from "lucide-react";
+import { Brand, BRAND_TAGLINE } from "./Brand";
+import {readBackupHistory,saveBackupCheckpoint,type WorkspaceCheckpoint} from "./backupHistory";
 import { normalizeCandidateAnimeIds, validCandidateAnimeIds } from "./criteriaPacks.js";
 import {CommentInbox} from "./FeedComments";
 import AskInbox from "./AskInbox";
@@ -9,7 +12,7 @@ import type { Challenge, Mission, ValidationRule, ValidationResult, RuleConditio
 import { createSyncCode, decryptWorkspace, deriveWorkspaceAuthKey, encryptWorkspace, hashWorkspaceSnapshot, parseSyncCode, signWorkspaceUpdate, type CloudWorkspaceRecord } from "./cloudSync.js";
 import { decideCloudSync } from "./syncPolicy.js";
 import { evaluateAutomaticRule as evaluateAutomaticRuleCore, evaluateMixedRule as evaluateMixedRuleCore, isValidRuleNumericValue } from "./rules.js";
-import { createBackupPayload, restoreBackupPayload, validateBackup, validateStoredWorkspace, isValidDateOnly } from "./backup.js";
+import { addFromBackup, previewBackup, selectBackupContent, createBackupPayload, restoreBackupPayload, validateBackup, validateStoredWorkspace, isValidDateOnly } from "./backup.js";
 import { preserveRecoveryCopy, validateRecoveryPayload, getRecoverySyncMetadata } from "./recovery.js";
 import { calculateChallengeStats } from "./stats.js";
 import { validateCommandBundle } from "./commands.js";
@@ -30,27 +33,23 @@ type CommandAction = "navigate"|"sync"|"new-mission"|"new-category"|"backup"|"co
 type CommandProfile = { id:string; name:string; description?:string };
 type QuickCommand = { id:string; name:string; action:CommandAction; target?:Section; scope:"global"|"profile"; profileId?:string; favorite:boolean; payload?:string };
 type CloudConflict = { version:number; record:CloudWorkspaceRecord };
-// Lucide-compatible outline SVGs; inline to avoid a new runtime dependency.
-const sections: {name:Section;icon:string}[] = [{name:"Anime Feed",icon:"feed"},{name:"Ask Peco",icon:"mail"},{name:"Dashboard",icon:"house"},{name:"Config",icon:"sliders"},{name:"Challenges",icon:"trophy"},{name:"Stats",icon:"chart"},{name:"Import",icon:"upload"},{name:"Settings",icon:"settings"}];
-const navigationPaths: Record<string,string[]> = {
- feed:["M4 4h16v16H4z","M8 8h8","M8 12h8","M8 16h5"],
- mail:["M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2","m22 6-10 7L2 6"],
- house:["m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z","M9 21v-7h6v7"],
- sliders:["M4 21v-7","M4 10V3","M12 21v-9","M12 8V3","M20 21v-5","M20 12V3","M2 14h4","M10 8h4","M18 16h4"],
- trophy:["M8 21h8","M12 17v4","M7 4h10v7a5 5 0 0 1-10 0z","M7 6H4v2a4 4 0 0 0 4 4","M17 6h3v2a4 4 0 0 1-4 4"],
- chart:["M3 3v18h18","M8 16v-3","M13 16V8","M18 16V5"],
- upload:["M12 16V3","m7 8 5-5 5 5","M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"],
- settings:["M12 2v3","M12 19v3","M2 12h3","M19 12h3","m5 5 2 2","m17 17 2 2","m5 19 2-2","m17 7 2-2","M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14","M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"]
-};
-function NavigationIcon({name}:{name:string}) {
- return <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{navigationPaths[name]?.map((d,i)=><path key={i} d={d}/>)}</svg>;
-}
+const sections: { name: Section; Icon: LucideIcon }[] = [
+  { name: "Anime Feed", Icon: Newspaper },
+  { name: "Ask Peco", Icon: Mail },
+  { name: "Dashboard", Icon: House },
+  { name: "Config", Icon: SlidersHorizontal },
+  { name: "Challenges", Icon: Trophy },
+  { name: "Stats", Icon: ChartNoAxesColumn },
+  { name: "Import", Icon: Upload },
+  { name: "Settings", Icon: Settings }
+];
 const isPreviewHost = window.location.hostname.startsWith("awc2027vonpeco-preview-");
 const workerUrl = isPreviewHost || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" ? "https://mal-awc2027-staging.madcapsoru.workers.dev" : "https://mal-awc2027.madcapsoru.workers.dev";
 const cloudWorkerUrl = isPreviewHost || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
   ? "https://awc2027-sync-staging.madcapsoru.workers.dev"
   : "https://vonpeco-challenges-sync.madcapsoru.workers.dev";
 const storageKey = "awc2027-vonpeco-workspace-v1";
+const criteriaDifficultyKey = storageKey+".90s-difficulty";
 function isRecord(value:unknown):value is Record<string,any>{return typeof value==="object"&&value!==null&&!Array.isArray(value);}
 function isEntry(value:unknown):boolean{return isRecord(value)&&isRecord(value.node)&&Number.isInteger(value.node.id)&&value.node.id>0&&typeof value.node.title==="string";}
 function isCategory(value:unknown):boolean{return isRecord(value)&&typeof value.id==="string"&&!!value.id.trim()&&typeof value.name==="string"&&!!value.name.trim()&&(value.challengeId===undefined||typeof value.challengeId==="string");}
@@ -118,6 +117,12 @@ export default function App() {
   const [publicSlugDraft,setPublicSlugDraft] = useState("vonpeco-challenges");
   const [publicStatus,setPublicStatus] = useState("Todavía no publicada.");
   const [cloudBusy,setCloudBusy] = useState(false);
+  const [backupDraft,setBackupDraft]=useState<{name:string;data:Record<string,unknown>}|null>(null);
+  const [backupHistory,setBackupHistory]=useState<WorkspaceCheckpoint[]>([]);
+  const [backupSelection,setBackupSelection]=useState("");
+  const [backupBusy,setBackupBusy]=useState(false);
+  const [backupError,setBackupError]=useState("");
+  const backupInFlight=useRef(false);
   const cloudSyncInFlight=useRef(false);
   const [cloudConflict,setCloudConflict] = useState<CloudConflict|null>(null);
   const [touchStartX,setTouchStartX] = useState<number|null>(null);
@@ -139,7 +144,13 @@ export default function App() {
   const [feedPosts,setFeedPosts] = useState<FeedPost[]>([]);
   const [challenges,setChallenges] = useState<Challenge[]>([]);
   const [criteriaPacks,setCriteriaPacks] = useState<CriteriaPack[]>([]);
-  const [criteriaDifficultyDraft,setCriteriaDifficultyDraft] = useState<"easy"|"medium"|"hard">("easy");
+  const [criteriaDifficultyDraft,setCriteriaDifficultyDraft] = useState<"easy"|"medium"|"hard">(()=>{
+    try {
+      const previous=localStorage.getItem(criteriaDifficultyKey);
+      if(previous==="medium"||previous==="hard")return previous;
+    } catch {}
+    return "easy";
+  });
   const [showCustomCriterionForm,setShowCustomCriterionForm] = useState(false);
   const [customCriterionTitle,setCustomCriterionTitle] = useState("");
   const [customCriterionGroup,setCustomCriterionGroup] = useState("");
@@ -287,6 +298,9 @@ export default function App() {
   }
   useEffect(() => { const online=()=>setIsOnline(true);const offline=()=>setIsOnline(false);window.addEventListener("online",online);window.addEventListener("offline",offline);return ()=>{window.removeEventListener("online",online);window.removeEventListener("offline",offline);}; }, []);
   useEffect(() => { if (storageReady) void loadAnime(); }, [storageReady]);
+  useEffect(()=>{
+    try { localStorage.setItem(criteriaDifficultyKey,criteriaDifficultyDraft); } catch {}
+  },[criteriaDifficultyDraft]);
   useEffect(() => {
     if (!storageReady) return;
     const knownIds = new Set([...entries, ...externalEntries].map(entry => entry.node?.id).filter((id): id is number => typeof id === "number" && Number.isInteger(id)));
@@ -326,16 +340,21 @@ export default function App() {
   const challengeActivityLog = useMemo(() => activityLog.filter(item => item.challengeId === activeChallengeId), [activityLog, activeChallengeId]);
   const challengeStats = useMemo(() => calculateChallengeStats(missions,challengeActivityLog,{type:activityTypeFilter,missionId:activityMissionFilter,from:activityFrom,to:activityTo,availableEntries:[...entries,...externalEntries],dateData:dateOverrides}),[missions,challengeActivityLog,activityTypeFilter,activityMissionFilter,activityFrom,activityTo,entries,externalEntries,dateOverrides]);
   function animeByIdSafe(id:number) { return [...entries,...externalEntries].find(e=>e.node?.id===id)?.node?.title; }
-  function toggleOfficialCriterion(criterionId:number) {
+  async function toggleOfficialCriterion(criterionId:number) {
     const level=NINETIES_DIFFICULTIES.find(item=>item.id===criteriaDifficultyDraft)!;
     const title="90's Decade — "+level.label;
     const source=NINETIES_CRITERIA.find(item=>item.id===criterionId);
     if(!source)return;
+    const existing=criteriaPacks.find(pack=>pack.challengeId===activeChallengeId&&pack.title===title);
+    const removing=existing?.criteria.some(item=>item.id==="90s-"+criterionId)??false;
+    if(removing&&
+       !await beforeDeletion("Antes de quitar una consigna de "+level.label))return;
     setCriteriaPacks(old=>{
       const existing=old.find(item=>item.challengeId===activeChallengeId&&item.title===title);
       const current=existing?.criteria??[];
       const id="90s-"+criterionId;
       const selected=current.some(item=>item.id===id);
+      if(selected!==removing)return old;
       if(!selected&&current.length>=level.target){setNotice("Esta dificultad permite elegir hasta "+level.target+" consignas.");return old;}
       const criteria=selected?current.filter(item=>item.id!==id):[...current,{id,order:criterionId-1,sourceText:source.title,title:source.title,group:source.group,difficulty:[criteriaDifficultyDraft],validationMode:"manual" as const,automaticRule:null,manualInstructions:source.detail??"",status:"not_started" as const,validationResult:null,assignedAnimeIds:[],notes:"",evidenceIds:[]}];
       const pack={id:existing?.id??"90s-"+criteriaDifficultyDraft,challengeId:activeChallengeId,title,source:"official_90s_catalog",originalText:criteria.map(item=>item.title+(item.manualInstructions?"\\n"+item.manualInstructions:"")).join("\\n"),criteria,createdAt:existing?.createdAt??new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -467,10 +486,11 @@ export default function App() {
     if(mission.objectives?.length)return calculateMissionProgress(mission,[...entries,...externalEntries],dateOverrides).completed;
     return mission.requirements.length>0&&mission.requirements.every(rule=>mission.validationResults?.find(result=>result.ruleId===rule.id)?.status==="passed");
   }
-  function deleteCriteriaPack(packId:string) {
+  async function deleteCriteriaPack(packId:string) {
     const pack=criteriaPacks.find(item=>item.id===packId);
     if(!pack)return;
-    if(!window.confirm("Eliminar el paquete \""+pack.title+"\" y todas sus consignas, asignaciones y progreso guardado? Esta acción no se puede deshacer desde la aplicación."))return;
+    if(!window.confirm("Eliminar el paquete \""+pack.title+"\" y todas sus consignas, asignaciones y progreso guardado? Se guardará una copia en Historial de respaldos."))return;
+    if(!await beforeDeletion("Antes de eliminar "+pack.title))return;
     setCriteriaPacks(old=>old.filter(item=>item.id!==packId));
     setCriteriaFiltersByPack(old=>{const next={...old};delete next[packId];return next;});
     addActivity("challenge","Paquete de consignas eliminado",pack.title+" · "+pack.criteria.length+" consignas",{challengeId:pack.challengeId});
@@ -522,6 +542,16 @@ export default function App() {
     if(!name||name===challenge.name)return;
     setChallenges(old=>old.map(c=>c.id===id?{...c,name,updatedAt:new Date().toISOString()}:c));
     setNotice("Nombre actualizado. Publicá nuevamente para actualizar la página pública.");
+  }
+  function moveChallenge(id:string,direction:-1|1) {
+    setChallenges(current=>{
+      const index=current.findIndex(challenge=>challenge.id===id);
+      const target=index+direction;
+      if(index<0||target<0||target>=current.length)return current;
+      const reordered=[...current];
+      [reordered[index],reordered[target]]=[reordered[target],reordered[index]];
+      return reordered;
+    });
   }
   function selectChallenge(id:string) { setActiveChallengeId(id);setChallengeDetailOpen(true);setChallengeTab("active");setMissionSearch("");setMissionCategoryFilter("all");setMissionStatusFilter("all");setActivityMissionFilter("all");setShowMissionForm(false);setShowCategoryForm(false);setEditingMissionId(null);setRuleEditor(null);setCommentEditor(null);setDateEditor(null);setMalIdEditor(null); }
   function archiveCurrentChallenge(id:string) {
@@ -587,6 +617,36 @@ export default function App() {
   }
   function workspacePayload() {
     return {categories:allCategories,missions:allMissions,challenges,activeChallengeId,criteriaPacks,feedPosts,externalEntries,cachedEntries:entries,ruleTemplates,activityLog,dateOverrides,profiles,activeProfileId,commands};
+  }
+  const latestWorkspace=useRef(workspacePayload());
+  const currentWorkspace=workspacePayload();
+  useEffect(()=>{latestWorkspace.current=currentWorkspace;});
+  useEffect(()=>{
+    void readBackupHistory().then(setBackupHistory).catch(()=>setBackupError("El historial local no está disponible en este navegador."));
+  },[]);
+  function workspaceMatches(snapshot:ReturnType<typeof workspacePayload>) {
+    return Object.entries(snapshot).every(([key,value])=>latestWorkspace.current[key as keyof typeof snapshot]===value);
+  }
+  async function checkpoint(reason:string,backup=createBackupPayload(latestWorkspace.current,{username:"VonPeco"})) {
+    await saveBackupCheckpoint(reason,backup);
+    void readBackupHistory().then(setBackupHistory).catch(()=>{});
+  }
+  async function beforeDeletion(reason:string) {
+    try {
+      const local=latestWorkspace.current;
+      await checkpoint(reason,createBackupPayload(local));
+      if(workspaceMatches(local))return true;
+      setNotice("El espacio cambió mientras se guardaba la copia. Volvé a intentar.");
+      return false;
+    }
+    catch {setNotice("Se conservó el contenido porque no se pudo guardar una copia.");return false;}
+  }
+  async function updateFeed(posts:FeedPost[]) {
+    const nextIds=new Set(posts.map(post=>post.id));
+    const removed=feedPosts.filter(post=>!nextIds.has(post.id));
+    if(!removed.length){setFeedPosts(posts);return;}
+    if(!await beforeDeletion("Antes de eliminar contenido del Feed"))return;
+    setFeedPosts(current=>current.filter(post=>!removed.includes(post)));
   }
   function applyWorkspacePayload(value:unknown) {
     if(!isRecord(value)||!Array.isArray(value.categories)||!Array.isArray(value.missions)||!Array.isArray(value.externalEntries)||!Array.isArray(value.cachedEntries))throw new Error("El espacio remoto no contiene una estructura AWC válida.");
@@ -658,7 +718,7 @@ export default function App() {
   async function syncCloud() {
     const code=parseSyncCode(syncCode);
     if(!code){setCloudStatus("Ingresá o generá un código de sincronización.");return;}
-    if(cloudSyncInFlight.current)return;cloudSyncInFlight.current=true;setCloudBusy(true);setCloudStatus("Conectando con el espacio cifrado...");
+    if(cloudSyncInFlight.current||backupInFlight.current)return;const requestedWorkspace=workspacePayload();cloudSyncInFlight.current=true;setCloudBusy(true);setCloudStatus("Conectando con el espacio cifrado...");
     try {
       const response=await fetch(cloudWorkerUrl+"/api/workspace?id="+encodeURIComponent(code.id));
       const remote=await response.json();
@@ -668,7 +728,7 @@ export default function App() {
       const decision=decideCloudSync({remoteVersion:remote.version,localVersion:cloudVersion,localSnapshot:snapshot,lastSyncedSnapshot,localEmpty,hasRemoteRecord:!!remote.record});
       if(decision==="already-synced"){setCloudStatus("Ya está sincronizado · versión "+remote.version);return;}
       if(decision==="upload"){await uploadCloud(remote.version,code);return;}
-      if(decision==="restore"&&remote.record){const restored=await decryptWorkspace(remote.record,code.secret);applyWorkspacePayload(restored);setCloudVersion(remote.version);setLastSyncedSnapshot(await hashWorkspaceSnapshot(JSON.stringify(restored)));setCloudStatus("Espacio restaurado desde la nube · versión "+remote.version);return;}
+      if(decision==="restore"&&remote.record){const restored=await decryptWorkspace(remote.record,code.secret);if(!localEmpty)await checkpoint("Antes de sincronizar desde la nube",createBackupPayload(requestedWorkspace));if(!workspaceMatches(requestedWorkspace)){setCloudConflict({version:remote.version,record:remote.record});setCloudStatus("Hubo cambios locales durante la sincronización.");return;}applyWorkspacePayload(restored);setCloudVersion(remote.version);setLastSyncedSnapshot(await hashWorkspaceSnapshot(JSON.stringify(restored)));setCloudStatus("Espacio restaurado desde la nube · versión "+remote.version);return;}
       if(remote.record){setCloudConflict({version:remote.version,record:remote.record});setCloudStatus("Conflicto detectado. Elegí qué versión conservar.");}
       else if(decision==="remote-missing"){setCloudStatus("La copia remota ya no existe. Para evitar sobrescribirla, revisá el código o recuperá un respaldo.");}
     } catch(error) {setCloudStatus(error instanceof Error?error.message:"No se pudo sincronizar el espacio.");}
@@ -679,8 +739,15 @@ export default function App() {
     const code=parseSyncCode(syncCode);if(!code||cloudSyncInFlight.current)return;
     cloudSyncInFlight.current=true;setCloudBusy(true);
     try {
-      if(choice==="remote"){const restored=await decryptWorkspace(cloudConflict.record,code.secret);applyWorkspacePayload(restored);setCloudVersion(cloudConflict.version);setLastSyncedSnapshot(await hashWorkspaceSnapshot(JSON.stringify(restored)));setCloudConflict(null);setCloudStatus("Se restauró la versión de la nube.");}
-      else {await uploadCloud(cloudConflict.version,code);}
+      if(choice==="remote"){const local=latestWorkspace.current;const restored=await decryptWorkspace(cloudConflict.record,code.secret);await checkpoint("Antes de usar la copia de la nube",createBackupPayload(local));if(!workspaceMatches(local))throw Error("Hubo cambios locales. Volvé a revisar el conflicto.");applyWorkspacePayload(restored);setCloudVersion(cloudConflict.version);setLastSyncedSnapshot(await hashWorkspaceSnapshot(JSON.stringify(restored)));setCloudConflict(null);setCloudStatus("Se restauró la versión de la nube.");}
+      else {
+        const local=latestWorkspace.current;
+        const remote=await decryptWorkspace(cloudConflict.record,code.secret);
+        if(!isRecord(remote)||!Array.isArray(remote.categories)||!Array.isArray(remote.missions)||!Array.isArray(remote.externalEntries))throw Error("No se pudo verificar la copia de la nube. El conflicto sigue pendiente.");
+        await checkpoint("Copia de la nube antes de conservar este dispositivo",createBackupPayload(remote));
+        if(!workspaceMatches(local))throw Error("Hubo cambios locales. Volvé a revisar el conflicto.");
+        await uploadCloud(cloudConflict.version,code);
+      }
     } catch(error) {setCloudStatus(error instanceof Error?error.message:"No se pudo resolver el conflicto.");}
     finally {cloudSyncInFlight.current=false;setCloudBusy(false);}
   }
@@ -924,23 +991,87 @@ export default function App() {
     setNotice("Se restauró la copia validada. La copia de emergencia original sigue conservada.");
     addActivity("backup","Copia de emergencia restaurada","Se recuperó el espacio desde la copia local.");
   }
-  async function importBackup(file:File) {
-    try {
-      const parsed=JSON.parse(await file.text());
-      const validation=validateBackup(parsed,{
-        isCategory,isMission,isEntry,isRuleTemplate,isActivityEntry,isDateOverride,
-        isCommandProfile,isQuickCommand,isCriteriaPack,sections
-      });
-      if(!validation.ok) throw new Error(validation.error);
-      if(!window.confirm("Importar este respaldo reemplazará las categorías y misiones guardadas en este navegador. Querés continuar?")) return;
-      const restored=restoreBackupPayload(parsed);
-      setStorageWritable(true);
-      const migrated = migrateWorkspaceChallenges(restored);setChallenges(migrated.challenges);setActiveChallengeId(migrated.activeChallengeId);setFeedPosts(restored.feedPosts as FeedPost[]);setCriteriaPacks(Array.isArray(restored.criteriaPacks)?restored.criteriaPacks as CriteriaPack[]:[]);setAllCategories(migrated.categories as Category[]);setAllMissions(migrated.missions as Mission[]);setExternalEntries(restored.externalEntries as Entry[]);setEntries(restored.cachedEntries as Entry[]);setRuleTemplates(restored.ruleTemplates as RuleTemplate[]);setActivityLog(migrated.activityLog as ActivityEntry[]);setDateOverrides(restored.dateOverrides as Record<string,DateOverride>);
-      if(restored.profiles)setProfiles(restored.profiles as CommandProfile[]);if(restored.activeProfileId)setActiveProfileId(restored.activeProfileId);if(restored.commands)setCommands(restored.commands as QuickCommand[]);
-      addActivity("backup","Respaldo restaurado",file.name);
-      setNotice("Respaldo importado. Tus categorías, misiones y asignaciones fueron recuperadas.");
-    } catch(e) { setNotice(e instanceof Error?e.message:"No se pudo leer el archivo de respaldo."); }
+  function validateImport(value:unknown) {
+    const result=validateBackup(value,{
+      isCategory,isMission,isEntry,isRuleTemplate,isActivityEntry,isDateOverride,
+      isCommandProfile,isQuickCommand,isCriteriaPack,sections
+    });
+    if(!result.ok)throw Error(result.error);
   }
+  async function importBackup(file:File) {
+    setBackupSelection("");
+    setBackupDraft(null);
+    setBackupError("");
+    try {
+      const data=JSON.parse(await file.text());
+      validateImport(data);
+      setBackupDraft({name:file.name,data});
+    } catch(error) {setNotice(error instanceof Error?error.message:"No se pudo leer el archivo de respaldo.");}
+  }
+  function reviewCheckpoint(item:WorkspaceCheckpoint) {
+    try {
+      validateImport(item.backup);
+      setBackupError("");
+      setBackupSelection("");
+      setBackupDraft({name:item.reason,data:item.backup});
+    } catch(error) {
+      setBackupError(error instanceof Error?error.message:"No se pudo abrir la copia.");
+    }
+  }
+  function downloadCheckpoint(item:WorkspaceCheckpoint) {
+    const url=URL.createObjectURL(new Blob([JSON.stringify(item.backup)],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;link.download="vonpeco-respaldo-"+item.id+".json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+  async function applyBackup(mode:"add"|"replace") {
+    if(!backupDraft||backupInFlight.current||cloudSyncInFlight.current)return;
+    if(mode==="replace"&&!window.confirm("Reemplazar todo el espacio con este respaldo? Se guardará una copia de tus datos actuales."))return;
+    const local=latestWorkspace.current;
+    const current=createBackupPayload(local,{username:"VonPeco"});
+    backupInFlight.current=true;
+    setBackupBusy(true);
+    setBackupError("");
+    try {
+      const data=mode==="add"?addFromBackup(current,selectedBackup??backupDraft.data):backupDraft.data;
+      validateImport(data);
+      await checkpoint(mode==="add"?"Antes de agregar un respaldo":"Antes de reemplazar el espacio",current);
+      if(!workspaceMatches(local))throw Error("El espacio cambió mientras se preparaba el respaldo. Revisá la vista previa y volvé a intentar.");
+      const restored=restoreBackupPayload(data as Parameters<typeof restoreBackupPayload>[0]);
+      const migrated=migrateWorkspaceChallenges(restored);
+      setStorageWritable(true);
+      setChallenges(migrated.challenges);
+      setActiveChallengeId(migrated.activeChallengeId);
+      setFeedPosts(restored.feedPosts as FeedPost[]);
+      setCriteriaPacks(restored.criteriaPacks as CriteriaPack[]);
+      setAllCategories(migrated.categories as Category[]);
+      setAllMissions(migrated.missions as Mission[]);
+      setExternalEntries(restored.externalEntries as Entry[]);
+      setEntries(restored.cachedEntries as Entry[]);
+      setRuleTemplates(restored.ruleTemplates as RuleTemplate[]);
+      setActivityLog(migrated.activityLog as ActivityEntry[]);
+      setDateOverrides(restored.dateOverrides as Record<string,DateOverride>);
+      if(restored.profiles)setProfiles(restored.profiles as CommandProfile[]);
+      if(restored.activeProfileId)setActiveProfileId(restored.activeProfileId);
+      if(restored.commands)setCommands(restored.commands as QuickCommand[]);
+      addActivity("backup",mode==="add"?"Respaldo agregado":"Respaldo restaurado",backupDraft.name);
+      setBackupDraft(null);
+      setNotice(mode==="add"?"Respaldo agregado. Se conservaron los datos existentes.":"Respaldo importado. La copia anterior quedó en el historial.");
+    } catch(error) {
+      setBackupError(error instanceof Error?error.message:"No se pudo guardar la copia previa.");
+    } finally {
+      backupInFlight.current=false;
+      setBackupBusy(false);
+    }
+  }
+  const backupType=backupSelection.split("/",1)[0];
+  const backupId=backupSelection.slice(backupType.length+1);
+  const selectedBackup=backupDraft&&(backupType==="challenge"||backupType==="post")
+    ?selectBackupContent(backupDraft.data,backupType,backupId):null;
+  const backupPreview=backupDraft?previewBackup(createBackupPayload(currentWorkspace),backupDraft.data):[];
+  const backupChallenges=(backupDraft?.data.challenges??[]) as Challenge[];
+  const backupPosts=(backupDraft?.data.feedPosts??[]) as FeedPost[];
   async function importOfficialPack(file:File) {
     try {
       if(activeChallenge?.kind!=="annual"||activeChallenge?.year!==2027){throw new Error("El paquete oficial AWC 2027 solo se puede importar dentro del desafío anual 2027.");}
@@ -968,12 +1099,26 @@ export default function App() {
   const favoriteCommands=visibleCommands.filter(command=>command.favorite);
   return <div className="shell">
     {!isOnline&&<div className="offline-banner">Sin conexión. Tus datos guardados siguen disponibles; MAL y la nube necesitan internet.</div>}
-    <aside className="sidebar"><a className="brand" href="#home" onClick={e=>{e.preventDefault();setActive("Dashboard");}}><span className="brand-mark"><img src={import.meta.env.BASE_URL+"icon.svg"} alt="" width="36" height="36"/></span><span><b>yojohan<i>.</i></b><small>四畳半 · ANIME COLLECTION</small></span></a><div className="side-label">ESPACIO DE TRABAJO</div><nav aria-label="Navegación principal">{sections.map(s=><button key={s.name} className={active===s.name?"nav active":"nav"} aria-current={active===s.name?"page":undefined} onClick={()=>setActive(s.name)}><NavigationIcon name={s.icon}/>{s.name}</button>)}</nav><div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div><small className="version">YOJOHAN.</small></aside>
+    <aside className="sidebar">
+      <a className="brand" href="#home" aria-label="yojohan. Inicio" onClick={event => { event.preventDefault(); setActive("Dashboard"); }}>
+        <Brand />
+      </a>
+      <div className="side-label">ESPACIO DE TRABAJO</div>
+      <nav aria-label="Navegación principal">
+        {sections.map(({ name, Icon }) => (
+          <button key={name} type="button" className={active === name ? "nav active" : "nav"} aria-current={active === name ? "page" : undefined} onClick={() => setActive(name)}>
+            <Icon size={20} aria-hidden="true" focusable="false" />
+            <span className="nav-label">{name}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div>
+    </aside>
     <main><header className="topbar"><span>yojohan. <i>/</i> {active}</span><div className="sync"><span className={error?"dot warn":loading?"dot loading":"dot"}/>{error?"Conexión pendiente":loading?"Consultando MAL":"MAL · SOLO LECTURA"}<button onClick={()=>void loadAnime()} aria-label="Actualizar datos desde MAL en modo de solo lectura">↻</button></div></header>
       {!storageWritable&&storageReady&&<div className="notice">El guardado automático está pausado para proteger tus datos locales. No se sobrescribió el contenido que no pudo validarse. Podés recuperar el espacio importando un respaldo válido. <button onClick={()=>setActive("Import")}>Ir a respaldos</button></div>}
-      <section className="heading"><div><small>ANIME WATCHING CHALLENGE · 2027</small><h1>{titles[active]}</h1><p>Un espacio personal para organizar y seguir tu recorrido anime.</p></div><span className="edition">● EDICIÓN 2027</span></section>
+      <section className="heading"><div><h1>{titles[active]}</h1>{active === "Dashboard" && <p lang="en">{BRAND_TAGLINE}</p>}</div></section>
       {notice&&<div className="notice" role="status" aria-live="polite">{notice}<button onClick={()=>setNotice("")} aria-label="Cerrar aviso">×</button></div>}
-      {active==="Ask Peco"?<AskInbox api={cloudWorkerUrl} slug={publicSlugDraft.trim().toLowerCase()} syncCode={syncCode}/>:active==="Anime Feed"?<><AnimeFeed api={cloudWorkerUrl} syncCode={syncCode} posts={feedPosts} onChange={setFeedPosts} anime={Array.from(new Map([...entries,...externalEntries].flatMap(e=>e.node?[[e.node.id,{id:e.node.id,title:e.node.title}] as const]:[])).values())}/><CommentInbox api={cloudWorkerUrl} slug={publicSlugDraft.trim().toLowerCase()} syncCode={syncCode}/></>:active==="Dashboard"?<>
+      {active==="Ask Peco"?<AskInbox api={cloudWorkerUrl} slug={publicSlugDraft.trim().toLowerCase()} syncCode={syncCode}/>:active==="Anime Feed"?<><AnimeFeed api={cloudWorkerUrl} syncCode={syncCode} posts={feedPosts} onChange={updateFeed} anime={Array.from(new Map([...entries,...externalEntries].flatMap(e=>e.node?[[e.node.id,{id:e.node.id,title:e.node.title}] as const]:[])).values())}/><CommentInbox api={cloudWorkerUrl} slug={publicSlugDraft.trim().toLowerCase()} syncCode={syncCode}/></>:active==="Dashboard"?<>
         <section className="hero"><div><small>TU RECORRIDO EMPIEZA ACÁ</small><h2>Un año. Nuevos desafíos.<br/><em>Tu propia selección.</em></h2><p>Vos elegís qué anime va en cada misión.</p></div><div className="hero-art" aria-hidden="true"><span>27</span></div><footer><span>● ESPACIO PERSONAL</span><span>VONPECO / 2027</span></footer></section>
         <div className="section-title"><div><h2>Tu actividad en MAL</h2><p>Datos de tu lista personal</p></div><button onClick={()=>void loadAnime()}>Actualizar datos ↗</button></div>
         {error&&<div className="error"><b>No pudimos conectar con MyAnimeList.</b> {error} <button onClick={()=>void loadAnime()}>Reintentar</button></div>}
@@ -981,6 +1126,40 @@ export default function App() {
         <section className="panels"><article className="panel"><div className="panel-head"><div><h2>Anime Challenge 2027</h2><p>Tu espacio de misiones</p></div><span className="tag">EN PREPARACIÓN</span></div><div className="empty"><span>✳</span><b>{missions.length?missions.length+" misiones creadas":"Las misiones empiezan cuando vos quieras"}</b><p>Las categorías oficiales se cargarán cuando estén disponibles. Mientras tanto podés crear categorías personales.</p><button className="primary" onClick={()=>setActive("Challenges")}>Abrir Challenges</button></div></article><article className="panel"><div className="panel-head"><div><h2>Conexión MAL</h2><p>Estado de la integración</p></div><span className={error?"tag offline":"tag online"}>{error?"PENDIENTE":loading?"CARGANDO":"ACTIVA"}</span></div><div className="detail"><span>Cuenta</span><b>VonPeco</b></div><div className="detail"><span>Fuente de datos</span><b>MyAnimeList API</b></div><div className="detail"><span>Última consulta</span><b>{lastSync||"—"}</b></div><button className="secondary" onClick={()=>void loadAnime()}>↻ Sincronizar ahora</button></article></section>
       </>:active==="Import"?<section className="challenge-layout">
         <div className="panel import-panel"><div className="panel-head"><div><h2>Respaldo de tu espacio AWC</h2><p>Guardá una copia de tus categorías, misiones, requisitos y asignaciones.</p></div><span className="tag online">DISPONIBLE</span></div><div className="import-actions"><button className="primary" onClick={exportBackup} disabled={!storageWritable}>↓ Descargar respaldo</button><label className="secondary import-file">↑ Importar respaldo<input type="file" accept="application/json,.json" onChange={e=>{const file=e.target.files?.[0];if(file)void importBackup(file);e.currentTarget.value="";}}/></label></div><p className="storage-note">El respaldo es un archivo JSON que podés conservar y volver a importar en otro navegador o dispositivo. No modifica tu lista de MyAnimeList.</p></div>
+        {backupDraft&&<div className="panel import-panel">
+          <h2>Vista previa del respaldo</h2>
+          <p>{backupDraft.name}</p>
+          <p><b>Agregar desde el respaldo</b> conserva los datos actuales y agrega los elementos nuevos.</p>
+          {backupPreview.length>0&&<div className="backup-preview-table"><table>
+            <caption>Cambios si elegís reemplazar todo</caption>
+            <thead><tr><th scope="col">Elementos</th><th scope="col">Nuevos</th><th scope="col">Modificados</th><th scope="col">Se quitarían</th></tr></thead>
+            <tbody>{backupPreview.map(row=><tr key={row.label}><th scope="row">{row.label}</th><td>{row.added}</td><td>{row.changed}</td><td>{row.removed}</td></tr>)}</tbody>
+          </table></div>}
+          {(backupChallenges.length>0||backupPosts.length>0)&&<label>Qué agregar
+            <select value={backupSelection} onChange={e=>setBackupSelection(e.target.value)}>
+              <option value="">Todos los elementos nuevos</option>
+              {backupChallenges.map(item=><option key={item.id} value={"challenge/"+item.id}>{item.name}</option>)}
+              {backupPosts.map(item=><option key={item.id} value={"post/"+item.id}>{item.draft?"Borrador":"Post"} · {item.text.trim().slice(0,60)||new Date(item.createdAt).toLocaleDateString("es-AR")}</option>)}
+            </select>
+          </label>}
+          <div className="import-actions">
+            <button className="primary" type="button" disabled={backupBusy||cloudBusy||!storageWritable} onClick={()=>void applyBackup("add")}>Agregar desde el respaldo</button>
+            <button className="secondary" type="button" disabled={backupBusy||cloudBusy||Boolean(backupSelection)} onClick={()=>void applyBackup("replace")}>Reemplazar todo</button>
+            <button className="secondary" type="button" disabled={backupBusy} onClick={()=>{setBackupDraft(null);setBackupError("");}}>Cancelar</button>
+          </div>
+        </div>}
+        {backupError&&<p role="alert">{backupError}</p>}
+        <div className="panel import-panel">
+          <h2>Historial de respaldos</h2>
+          <p>Las últimas cinco copias automáticas se guardan en este navegador.</p>
+          {backupHistory.length?backupHistory.map(item=><div className="detail" key={item.id}>
+            <span><b>{item.reason}</b><br/><small>{new Date(item.savedAt).toLocaleString("es-AR")}</small></span>
+            <div className="import-actions">
+              <button className="secondary" type="button" disabled={backupBusy} onClick={()=>reviewCheckpoint(item)}>Revisar copia</button>
+              <button className="secondary" type="button" onClick={()=>downloadCheckpoint(item)}>Descargar copia</button>
+            </div>
+          </div>):<p>Todavía no hay copias automáticas.</p>}
+        </div>
         {!storageWritable&&<div className="panel import-panel"><div className="panel-head"><div><h2>Recuperación de emergencia</h2><p>La copia original se conserva aparte. Primero podés descargarla sin alterar nada.</p></div><span className="tag offline">{recoveryRaw===null?"SIN COPIA":"COPIA DISPONIBLE"}</span></div>{recoveryRaw!==null?<><div className="detail"><span>Tamaño de la copia</span><b>{new Blob([recoveryRaw]).size.toLocaleString("es-AR")} bytes</b></div><div className="import-actions"><button className="secondary" onClick={exportRecoveryCopy}>↓ Descargar copia original</button><button className="primary" onClick={restoreRecoveryCopy}>Validar y restaurar copia</button></div><p className="storage-note">La restauración solo se habilita si todos los datos superan las validaciones. Se pide confirmación antes de reemplazar el espacio actual. La copia .recovery no se elimina ni se modifica.</p></>:<p className="storage-note">No se encontró una copia local de emergencia. Si tenés un respaldo JSON anterior, podés importarlo desde el panel de arriba.</p>}</div>}
         <div className="panel import-panel"><div className="panel-head"><div><h2>Sincronización con MyAnimeList</h2><p>Los datos de tu lista se consultan desde tu cuenta.</p></div><span className={error?"tag offline":"tag online"}>{error?"PENDIENTE":"CONECTADA"}</span></div><div className="detail"><span>Usuario</span><b>VonPeco</b></div><div className="detail"><span>Anime cargados</span><b>{stats.total}</b></div><div className="detail"><span>Última sincronización</span><b>{lastSync||"Todavía no sincronizado"}</b></div><button className="secondary" onClick={()=>void loadAnime()} disabled={loading}>{loading?"Sincronizando...":"↻ Sincronizar lista MAL"}</button>{error&&<p className="storage-note" role="alert">No se pudo cargar tu lista de MyAnimeList: {error}</p>}</div>
       </section>:active==="Stats"?<section className="challenge-layout">
@@ -1008,7 +1187,21 @@ export default function App() {
         </div>
         <div className="panel import-panel"><div className="panel-head"><div><h2>Sincronización cifrada entre dispositivos</h2><p>Tu espacio se cifra en este dispositivo con AES-GCM antes de enviarse. El servidor solo almacena datos cifrados.</p></div><span className="tag">AES-GCM</span></div><label>Código privado de sincronización</label><input value={syncCodeDraft} onChange={e=>setSyncCodeDraft(e.target.value)} placeholder="ID.secreto · pegá tu código en otro dispositivo"/><div className="import-actions"><button className="primary" onClick={()=>{const code=createSyncCode();setSyncCodeDraft(code);setSyncCode(code);setCloudVersion(0);setCloudStatus("Código creado. Preparando primera sincronización.");}}>Generar código nuevo</button><button className="secondary" onClick={()=>{if(!parseSyncCode(syncCodeDraft)){setNotice("El código de sincronización no tiene un formato válido.");return;}if(syncCodeDraft.trim()!==syncCode)setCloudVersion(0);setSyncCode(syncCodeDraft.trim());setCloudStatus("Código guardado. Sincronizando...");}}>Guardar código</button><button className="secondary" disabled={!syncCode} onClick={()=>{if(navigator.clipboard?.writeText)void navigator.clipboard.writeText(syncCode).then(()=>setNotice("Código de sincronización copiado."));}}>Copiar código</button><button className="secondary" disabled={!syncCode||cloudBusy} onClick={()=>void syncCloud()}>{cloudBusy?"Sincronizando...":"Sincronizar ahora"}</button><button className="secondary" disabled={!syncCode||cloudBusy} onClick={()=>{if(window.confirm("Desvincular este dispositivo? No se borrará la copia cifrada de la nube.")){setSyncCode("");setSyncCodeDraft("");setCloudVersion(0);setLastSyncedSnapshot("");setCloudConflict(null);setCloudStatus("Este dispositivo está desvinculado.");}}}>Desvincular</button></div><div className="cloud-status"><b>{cloudStatus}</b>{cloudVersion>0&&<small>Última versión conocida: {cloudVersion}</small>}</div>{cloudConflict&&<div className="cloud-conflict"><b>Hay dos versiones diferentes</b><p>La nube tiene la versión {cloudConflict.version}. Elegí si querés reemplazar este dispositivo con la copia remota o subir este dispositivo sobre la versión remota.</p><div className="form-actions"><button className="secondary" disabled={cloudBusy} onClick={()=>void resolveCloudConflict("remote")}>Usar versión de la nube</button><button className="primary" disabled={cloudBusy} onClick={()=>{if(window.confirm("Esto reemplazará la versión de la nube con los datos de este dispositivo. Continuar?"))void resolveCloudConflict("local");}}>Conservar este dispositivo</button></div></div>}<p className="storage-note">El código contiene la clave privada: guardalo en un lugar seguro y compartilo solo con tus dispositivos. La sincronización automática se intenta al abrir la app. El servidor de staging usa su propia base D1. Este entorno no modifica el Worker MAL ni la lista de MyAnimeList.</p></div>
       </section>:active==="Challenges"?<section className="challenge-layout">
-        {!challengeDetailOpen&&<div className="panel import-panel challenge-manager"><div className="panel-head"><div><h2>Mis desafíos</h2><p>Ediciones independientes, con progreso y reglas propias.</p><label>Importar challenge histórico (BBCode)<input type="file" accept=".txt,.md" onChange={e=>{const file=e.target.files?.[0];if(file)void importHistoricalAwc(file);e.target.value="";}}/></label></div><button className="primary" onClick={()=>setShowChallengeForm(v=>!v)}>＋ Nuevo desafío</button></div><div className="mission-filters"><button className={challengeTab==="active"?"active-view":"view-choice"} onClick={()=>setChallengeTab("active")}>Activos ({activeChallenges.length})</button><button className={challengeTab==="archived"?"active-view":"view-choice"} onClick={()=>setChallengeTab("archived")}>Archivados e historial ({archivedChallenges.length})</button></div>{showChallengeForm&&<div className="form-panel"><h3>Crear desafío</h3><label>Nombre</label><input value={challengeNameDraft} onChange={e=>setChallengeNameDraft(e.target.value)} placeholder="Ej. Anime Challenge 2028"/><label>Tipo</label><select value={challengeKindDraft} onChange={e=>setChallengeKindDraft(e.target.value as "annual"|"permanent")}><option value="annual">Anual</option><option value="permanent">Permanente</option></select>{challengeKindDraft==="annual"&&<><label>Año</label><input type="number" min="1900" max="2200" value={challengeYearDraft} onChange={e=>setChallengeYearDraft(e.target.value)}/></>}<div className="form-actions"><button className="secondary" onClick={()=>setShowChallengeForm(false)}>Cancelar</button><button className="primary" onClick={createChallenge} disabled={!challengeNameDraft.trim()}>Crear desafío</button></div></div>}{challengeTab==="active"?<div className="profile-list">{activeChallenges.map(challenge=>{const items=allMissions.filter(item=>item.challengeId===challenge.id);const complete=items.filter(isMissionComplete).length;return <div className="detail challenge-row" key={challenge.id}><span><b>{challenge.name}</b><small>{challenge.kind==="annual"?"Anual · "+challenge.year:"Permanente"} · {items.length} misiones · {complete} completas</small></span><label>Reutilización <select aria-label={"Política de reutilización de "+challenge.name} value={challenge.reusePolicy?.mode??"unrestricted"} onChange={e=>{const mode=e.target.value as "unrestricted"|"unique_per_challenge"|"same_category_only";setChallenges(old=>old.map(item=>item.id===challenge.id?{...item,reusePolicy:{mode},updatedAt:new Date().toISOString()}:item));}}><option value="unrestricted">Permitida</option><option value="same_category_only">Solo misma categoría</option><option value="unique_per_challenge">No reutilizar</option></select></label><div className="command-actions"><button className={activeChallengeId===challenge.id?"active-view":"view-choice"} onClick={()=>selectChallenge(challenge.id)}>{activeChallengeId===challenge.id?"Abierto":"Abrir"}</button><button className="secondary" onClick={()=>renameChallenge(challenge.id)}>Renombrar</button><button onClick={()=>archiveCurrentChallenge(challenge.id)}>Archivar</button></div></div>})}</div>:<div className="profile-list">{archivedChallenges.length?archivedChallenges.map(challenge=>{const items=allMissions.filter(item=>item.challengeId===challenge.id);const complete=items.filter(isMissionComplete).length;return <div className="detail challenge-row" key={challenge.id}><span><b>{challenge.name}</b><small>{challenge.status==="completed"?"Completado":challenge.status==="abandoned"?"Abandonado":"Archivado"} · {items.length} misiones · {complete} completas</small></span><button className="secondary" onClick={()=>renameChallenge(challenge.id)}>Renombrar</button><button className="secondary" onClick={()=>setHistoricalView(historicalView===challenge.id?null:challenge.id)}>Ver historial</button><button className="secondary" onClick={()=>unarchiveChallenge(challenge.id)}>Restaurar</button></div>}):<p className="storage-note">Todavía no hay desafíos archivados.</p>}</div>}</div>}
+        {!challengeDetailOpen&&<div className="panel import-panel challenge-manager"><div className="panel-head"><div><h2>Mis desafíos</h2><p>Ediciones independientes, con progreso y reglas propias.</p><label>Importar challenge histórico (BBCode)<input type="file" accept=".txt,.md" onChange={e=>{const file=e.target.files?.[0];if(file)void importHistoricalAwc(file);e.target.value="";}}/></label></div><button className="primary" onClick={()=>setShowChallengeForm(v=>!v)}>＋ Nuevo desafío</button></div><div className="mission-filters"><button className={challengeTab==="active"?"active-view":"view-choice"} onClick={()=>setChallengeTab("active")}>Activos ({activeChallenges.length})</button><button className={challengeTab==="archived"?"active-view":"view-choice"} onClick={()=>setChallengeTab("archived")}>Archivados e historial ({archivedChallenges.length})</button></div>
+        {challenges.length>1&&<details className="challenge-order">
+          <summary>Orden de los challenges</summary>
+          <p>Este orden se usa en el panel y al actualizar la página pública.</p>
+          <ol aria-label="Orden de los challenges">
+            {challenges.map((challenge,index)=><li className="detail" key={challenge.id}>
+              <span>{challenge.name}</span>
+              <div className="command-actions">
+                <button type="button" className="secondary" disabled={index===0} aria-label={"Subir "+challenge.name} onClick={()=>moveChallenge(challenge.id,-1)}>↑</button>
+                <button type="button" className="secondary" disabled={index===challenges.length-1} aria-label={"Bajar "+challenge.name} onClick={()=>moveChallenge(challenge.id,1)}>↓</button>
+              </div>
+            </li>)}
+          </ol>
+        </details>}
+        {showChallengeForm&&<div className="form-panel"><h3>Crear desafío</h3><label>Nombre</label><input value={challengeNameDraft} onChange={e=>setChallengeNameDraft(e.target.value)} placeholder="Ej. Anime Challenge 2028"/><label>Tipo</label><select value={challengeKindDraft} onChange={e=>setChallengeKindDraft(e.target.value as "annual"|"permanent")}><option value="annual">Anual</option><option value="permanent">Permanente</option></select>{challengeKindDraft==="annual"&&<><label>Año</label><input type="number" min="1900" max="2200" value={challengeYearDraft} onChange={e=>setChallengeYearDraft(e.target.value)}/></>}<div className="form-actions"><button className="secondary" onClick={()=>setShowChallengeForm(false)}>Cancelar</button><button className="primary" onClick={createChallenge} disabled={!challengeNameDraft.trim()}>Crear desafío</button></div></div>}{challengeTab==="active"?<div className="profile-list">{activeChallenges.map(challenge=>{const items=allMissions.filter(item=>item.challengeId===challenge.id);const complete=items.filter(isMissionComplete).length;return <div className="detail challenge-row" key={challenge.id}><span><b>{challenge.name}</b><small>{challenge.kind==="annual"?"Anual · "+challenge.year:"Permanente"} · {items.length} misiones · {complete} completas</small></span><label>Reutilización <select aria-label={"Política de reutilización de "+challenge.name} value={challenge.reusePolicy?.mode??"unrestricted"} onChange={e=>{const mode=e.target.value as "unrestricted"|"unique_per_challenge"|"same_category_only";setChallenges(old=>old.map(item=>item.id===challenge.id?{...item,reusePolicy:{mode},updatedAt:new Date().toISOString()}:item));}}><option value="unrestricted">Permitida</option><option value="same_category_only">Solo misma categoría</option><option value="unique_per_challenge">No reutilizar</option></select></label><div className="command-actions"><button className={activeChallengeId===challenge.id?"active-view":"view-choice"} onClick={()=>selectChallenge(challenge.id)}>{activeChallengeId===challenge.id?"Abierto":"Abrir"}</button><button className="secondary" onClick={()=>renameChallenge(challenge.id)}>Renombrar</button><button onClick={()=>archiveCurrentChallenge(challenge.id)}>Archivar</button></div></div>})}</div>:<div className="profile-list">{archivedChallenges.length?archivedChallenges.map(challenge=>{const items=allMissions.filter(item=>item.challengeId===challenge.id);const complete=items.filter(isMissionComplete).length;return <div className="detail challenge-row" key={challenge.id}><span><b>{challenge.name}</b><small>{challenge.status==="completed"?"Completado":challenge.status==="abandoned"?"Abandonado":"Archivado"} · {items.length} misiones · {complete} completas</small></span><button className="secondary" onClick={()=>renameChallenge(challenge.id)}>Renombrar</button><button className="secondary" onClick={()=>setHistoricalView(historicalView===challenge.id?null:challenge.id)}>Ver historial</button><button className="secondary" onClick={()=>unarchiveChallenge(challenge.id)}>Restaurar</button></div>}):<p className="storage-note">Todavía no hay desafíos archivados.</p>}</div>}</div>}
         {((!challengeDetailOpen&&historicalView&&challengeTab==="archived")||(challengeDetailOpen&&criteriaPacks.some(p=>p.challengeId===activeChallengeId&&p.source==="historical_bbcode")))&&<div className="panel"><h2>{challenges.find(c=>c.id===(challengeDetailOpen?activeChallengeId:historicalView))?.name}</h2>{criteriaPacks.filter(p=>p.challengeId===(challengeDetailOpen?activeChallengeId:historicalView)).map(p=><div key={p.id}>{[...new Set(p.criteria.map(c=>c.group))].map(group=><details key={group} className="detail criteria-saved-item" style={{display:"block",width:"100%"}}><summary><b>{group}</b><small>{p.criteria.filter(c=>c.group===group).length} consignas</small></summary><div className="criteria-filtered-list">{p.criteria.filter(c=>c.group===group).map(c=><div key={c.id} className="detail criteria-edit-row criteria-saved-row"><span className="criteria-number">{c.id.split("-").pop()}</span><div className="criteria-edit-main" style={{display:"grid",gridTemplateColumns:"110px minmax(0,1fr)",gap:14,alignItems:"start",width:"100%",minWidth:0}}><div className="criteria-card-posters" style={{width:110,maxWidth:110,minWidth:0}}>{c.assignedAnimeIds.map(id=>{const anime=[...entries,...externalEntries].find(e=>e.node?.id===id&&e.node?.main_picture?.medium);return anime?.node?.main_picture?.medium?<img key={id} src={anime.node.main_picture.medium} alt={anime.node.title} style={{display:"block",width:110,maxWidth:"100%",height:165,objectFit:"cover",borderRadius:6}}/>:<span key={id}>MAL #{id}</span>})}</div><div className="criteria-card-copy" style={{minWidth:0,width:"100%"}}><input aria-label="Consigna" value={c.title.replace(/^\(\d+\)\s*/,"")} readOnly/><input aria-label="Grupo" value={c.group} readOnly/><label>Anime asignados</label><div className="criteria-anime-selected">{c.assignedAnimeIds.map(id=><span key={id}><b>{[...entries,...externalEntries].find(e=>e.node?.id===id)?.node?.title??"MAL #"+id}</b></span>)}</div><input aria-label="IDs MAL" value={c.assignedAnimeIds.join(", ")} readOnly/><input aria-label="Estado" value={c.status==="completed"?"Completada":c.status} readOnly/><textarea aria-label="Fechas y evidencias" value={c.notes.replace(/\[\/?color(?:=[^\]]*)?\]/gi,"")} readOnly/><details><summary>Ver texto original</summary><pre>{c.sourceText}</pre></details></div></div></div>)}</div></details>)}</div>)}</div>}
         {challengeDetailOpen&&<><div className="challenge-detail-nav"><button type="button" className="secondary" onClick={()=>setChallengeDetailOpen(false)}>← Todos los desafíos</button><span>{activeChallenge?.name??"Desafío"}</span></div>
         {activeChallenge?.id==="90s-decade"&&challengeTab==="active"&&<div className="panel import-panel criteria-pack-panel">
@@ -1037,7 +1230,7 @@ export default function App() {
     <small>Podés asignar varios títulos. La selección se guarda con la consigna y se usa en la validación automática.</small>
   </div>}
   <label className="criteria-assignment-manual">O agregar IDs manualmente<input aria-label={"IDs MAL asignados a consigna "+(index+1)} value={criterion.assignedAnimeIds.join(", ")} onChange={e=>setCriterionAnimeIdsManually(pack.id,criterion.id,e.target.value)} placeholder="Ej. 30, 199, 5114"/></label>
-  <details className="detail">
+  <details className="criteria-candidates">
     <summary>Candidatos ({criterion.candidateAnimeIds?.length??0})</summary>
     <small>Elegí cuáles asignar cuando quieras que cuenten para la consigna.</small>
     <div className="criteria-anime-selected">
@@ -1082,19 +1275,19 @@ export default function App() {
         {showCategoryForm&&<div className="form-panel"><h3>Nueva categoría personalizada</h3><div className="inline-form"><input value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nombre de la categoría" onKeyDown={e=>e.key==="Enter"&&addCategory()}/><button className="primary" onClick={addCategory}>Crear categoría</button></div><p>Las categorías oficiales no se modifican ni se inventan. Esta categoría será personal.</p></div>}
         {showMissionForm&&<div className="form-panel"><h3>Crear misión</h3><label>Título</label><input value={missionTitle} onChange={e=>setMissionTitle(e.target.value)} placeholder="Ej. Ver un anime de..." /><label>Descripción</label><textarea value={missionDescription} onChange={e=>setMissionDescription(e.target.value)} placeholder="Requisitos o notas de la misión"/><label>Categoría</label><select aria-label="Categoría de la misión" value={missionCategory} onChange={e=>setMissionCategory(e.target.value)}><option value="">Elegí una categoría</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><div className="form-panel"><div className="panel-head"><b>Objetivos acumulativos</b><button type="button" className="secondary" onClick={()=>setMissionObjectivesDraft(old=>[...old,{id:crypto.randomUUID(),target:"5",unit:"anime",mediaType:"all"}])}>＋ Agregar objetivo</button></div>{missionObjectivesDraft.map((objective,index)=><div className="validation-item" key={objective.id}><label>Meta {index+1}</label><input type="number" min="1" step="1" value={objective.target} onChange={e=>setMissionObjectivesDraft(old=>old.map(item=>item.id===objective.id?{...item,target:e.target.value}:item))}/><label>Contar</label><select value={objective.unit} onChange={e=>setMissionObjectivesDraft(old=>old.map(item=>item.id===objective.id?{...item,unit:e.target.value as "anime"|"episodes"}:item))}><option value="anime">Anime</option><option value="episodes">Episodios vistos</option></select><label>Formato</label><select value={objective.mediaType} onChange={e=>setMissionObjectivesDraft(old=>old.map(item=>item.id===objective.id?{...item,mediaType:e.target.value}:item))}><option value="all">Cualquier formato</option><option value="TV">TV</option><option value="Movie">Película</option><option value="OVA">OVA</option><option value="ONA">ONA</option><option value="Special">Especial</option><option value="Music">Music</option></select><button type="button" className="comment-button" onClick={()=>setMissionObjectivesDraft(old=>old.filter(item=>item.id!==objective.id))}>Quitar objetivo</button></div>)}<small>Podés combinar metas. Los formatos específicos requieren que MAL proporcione el tipo de cada anime; si falta ese dato, el objetivo queda pendiente y no se cuenta.</small></div><label>Asignar anime (opcional)</label><input value={animeSearch} onChange={e=>setAnimeSearch(e.target.value)} placeholder="Buscar en toda tu lista MAL por título o ID"/><div className="anime-picker">{loading?<p>Cargando tu lista MAL...</p>:filteredAnime.map(e=>e.node&&<button key={e.node.id} className={selectedAnime.includes(e.node.id)?"anime-option chosen":"anime-option"} onClick={()=>setSelectedAnime(old=>old.includes(e.node!.id)?old.filter(id=>id!==e.node!.id):[...old,e.node!.id])}><span>{e.node.title}</span><small>#{e.node.id} · {e.list_status?.status??"sin estado"}</small>{selectedAnime.includes(e.node.id)?" ✓":"＋"}</button>)}</div><div className="form-actions"><button className="secondary" onClick={()=>setShowMissionForm(false)}>Cancelar</button><button className="primary" onClick={addMission} disabled={!missionTitle.trim()||!missionCategory||missionObjectivesDraft.some(item=>!Number.isInteger(Number(item.target))||Number(item.target)<1)}>Guardar misión</button></div></div>}
         
-        {categories.map(category=><div className="category-block" key={category.id}><div className="category-heading"><div><span className="category-dot"/><h3>{category.name}</h3><small>{missions.filter(m=>m.categoryId===category.id).length} misiones</small></div>{category.kind==="official"?<span className="tag">OFICIAL · PROTEGIDA</span>:<div className="category-actions"><button onClick={()=>renameCategory(category.id)}>Renombrar</button><button onClick={()=>{if(window.confirm("Eliminar esta categoría y sus misiones?")){addActivity("category","Categoría eliminada",category.name,{categoryId:category.id});setAllCategories(old=>old.filter(c=>c.id!==category.id));setAllMissions(old=>old.filter(m=>m.categoryId!==category.id));}}}>Eliminar categoría</button></div>}</div>
+        {categories.map(category=><div className="category-block" key={category.id}><div className="category-heading"><div><span className="category-dot"/><h3>{category.name}</h3><small>{missions.filter(m=>m.categoryId===category.id).length} misiones</small></div>{category.kind==="official"?<span className="tag">OFICIAL · PROTEGIDA</span>:<div className="category-actions"><button onClick={()=>renameCategory(category.id)}>Renombrar</button><button onClick={async()=>{if(window.confirm("Eliminar esta categoría y sus misiones?")&&await beforeDeletion("Antes de eliminar la categoría "+category.name)){addActivity("category","Categoría eliminada",category.name,{categoryId:category.id});setAllCategories(old=>old.filter(c=>c.id!==category.id));setAllMissions(old=>old.filter(m=>m.categoryId!==category.id));}}}>Eliminar categoría</button></div>}</div>
           {missions.filter(m=>m.categoryId===category.id&&filteredMissionIds.has(m.id)).map(mission=><article className={missionViewMode==="list"?"mission-card list-view":"mission-card"} key={mission.id}>{editingMissionId===mission.id?<div className="mission-edit-form"><label>Título</label><input value={editMissionTitle} onChange={e=>setEditMissionTitle(e.target.value)}/><label>Descripción</label><textarea aria-label="Descripción de la misión editada" value={editMissionDescription} onChange={e=>setEditMissionDescription(e.target.value)}/><label>Categoría</label><select aria-label="Categoría de la misión editada" value={editMissionCategory} onChange={e=>setEditMissionCategory(e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><div className="form-actions"><button className="secondary" onClick={()=>setEditingMissionId(null)}>Cancelar</button><button className="primary" onClick={saveMissionEdit} disabled={!editMissionTitle.trim()||!editMissionCategory}>Guardar cambios</button></div></div>:<div className="mission-top"><div><h4>{mission.title}</h4><p>{mission.description||"Sin descripción"}</p></div><span className="tag">{isMissionComplete(mission)?"COMPLETA":mission.assignedAnimeIds.length?"EN PROGRESO":"SIN ASIGNAR"}</span></div>}{mission.objectives?.map(objective=>{const progress=calculateObjectiveProgress(objective,mission,[...entries,...externalEntries],dateOverrides);return <div className="validation-item" key={objective.id}><b>{objective.name}</b><span>{progress.currentCount} / {progress.targetCount} · {progress.percent}%</span><small>{progress.remaining? "Faltan "+progress.remaining : "Objetivo cumplido"}{progress.unknownAnimeIds.length?" · Datos pendientes de "+progress.unknownAnimeIds.length+" anime":""}</small></div>})}<div className="assigned-list">{mission.assignedAnimeIds.map(id=>{const anime=animeById(id);return <div className="assigned-anime" key={id}>{anime?.main_picture?.medium&&<img src={anime.main_picture.medium} alt=""/>}<span>{anime?.title??"Anime MAL #"+id}</span><button onClick={()=>openDateEditor(mission.id,id)}>Fechas</button><button onClick={()=>removeAnime(mission.id,id)} aria-label="Quitar anime">×</button></div>})}</div>{dateEditor?.missionId===mission.id&&<div className="date-editor"><b>Fechas · {animeById(dateEditor.animeId)?.title??"MAL #"+dateEditor.animeId}</b><label>Inicio</label><input type="date" value={dateDraft.start} onChange={e=>setDateDraft(old=>({...old,start:e.target.value}))}/><label>Finalización</label><input type="date" value={dateDraft.finish} onChange={e=>setDateDraft(old=>({...old,finish:e.target.value}))}/><small>Original de MAL: inicio {dateOverrides[String(dateEditor.animeId)]?.startDateOriginal||"sin fecha"} · finalización {dateOverrides[String(dateEditor.animeId)]?.finishDateOriginal||"sin fecha"}. Las fechas editadas se guardan por separado y no modifican tu cuenta.</small><div className="form-actions"><button className="secondary" onClick={()=>setDateEditor(null)}>Cancelar</button><button className="primary" onClick={saveAnimeDates}>Guardar fechas</button></div></div>}<div className="validation-list"><div className="validation-heading"><b>Validaciones</b><div><button onClick={()=>{setEditingRuleId(null);setTemplateChoiceId("");setRuleTemplateLinkId(null);setTemplateLinkTouched(false);setRuleEditor({missionId:mission.id,mode:"automatic"});setRuleNameDraft("");setRuleLogicDraft({id:crypto.randomUUID(),combinator:"AND",conditions:[{id:crypto.randomUUID(),field:"title",operator:"contains",value:""}]});}}>＋ Regla automática</button><button onClick={()=>{setEditingRuleId(null);setTemplateChoiceId("");setRuleTemplateLinkId(null);setRuleEditor({missionId:mission.id,mode:"manual"});setRuleNameDraft("");}}>＋ Requisito manual</button><button onClick={()=>{setEditingRuleId(null);setTemplateChoiceId("");setRuleTemplateLinkId(null);setRuleEditor({missionId:mission.id,mode:"mixed"});setRuleNameDraft("");setRuleLogicDraft({id:crypto.randomUUID(),combinator:"AND",conditions:[{id:crypto.randomUUID(),field:"title",operator:"contains",value:""}]});}}>＋ Requisito mixto</button></div></div>
-          {ruleEditor?.missionId===mission.id&&<div className="rule-editor"><b>{editingRuleId?"Editar requisito":ruleEditor.mode==="automatic"?"Nueva regla automática":ruleEditor.mode==="mixed"?"Nuevo requisito mixto":"Nuevo requisito manual"}</b>{ruleTemplates.length>0&&<><label>Usar una plantilla guardada</label><select aria-label="Plantilla de requisito" value={templateChoiceId} onChange={e=>{setTemplateChoiceId(e.target.value);if(e.target.value)applyRuleTemplate(e.target.value,false);else {setRuleTemplateLinkId(null);setTemplateLinkTouched(true);}}}><option value="">Elegir plantilla...</option>{ruleTemplates.map(t=><option key={t.id} value={t.id}>{t.name} · {t.rule.mode==="mixed"?"mixta":t.rule.mode==="manual"?"manual":"automática"}</option>)}</select><button className="comment-button" disabled={!templateChoiceId} onClick={()=>applyRuleTemplate(templateChoiceId,true)}>Vincular plantilla seleccionada</button>{ruleTemplateLinkId&&<><small>Los cambios de esta plantilla se pueden propagar a todas las misiones vinculadas.</small><button className="comment-button" onClick={()=>{setRuleTemplateLinkId(null);setTemplateChoiceId("");setTemplateLinkTouched(true);}}>Desvincular plantilla</button></>}</>}{ruleEditor.mode==="manual"?<><label>Qué requisito querés confirmar?</label><input value={ruleNameDraft} onChange={e=>setRuleNameDraft(e.target.value)} placeholder="Ej. El anime tiene más de 12 episodios"/></>:<>{ruleEditor.mode==="mixed"&&<><label>Nombre del requisito mixto</label><input value={ruleNameDraft} onChange={e=>setRuleNameDraft(e.target.value)} placeholder="Qué vas a comprobar manualmente"/></>}<label>Estructura de condiciones</label><RuleTreeEditor group={ruleLogicDraft} onChange={setRuleLogicDraft}/><small>Podés combinar condiciones y subgrupos. Cada grupo decide si exige todas (AND) o acepta cualquiera (OR). La evaluación se realiza por anime asignado.</small></>}<div className="form-actions"><button className="secondary" onClick={()=>{setRuleEditor(null);setEditingRuleId(null);setTemplateChoiceId("");setRuleTemplateLinkId(null);setTemplateLinkTouched(false);}}>Cancelar</button><button className="primary" onClick={saveRuleDraft} disabled={ruleEditor.mode==="manual"?!ruleNameDraft.trim():ruleEditor.mode==="mixed"?(!hasRuleCondition(ruleLogicDraft)||!ruleNameDraft.trim()):!hasRuleCondition(ruleLogicDraft)}>Guardar requisito</button></div></div>}{mission.requirements.map(rule=>{const result=mission.validationResults?.find(v=>v.ruleId===rule.id);return <div className="validation-item" key={rule.id}>{rule.mode==="manual"||rule.mode==="mixed"?<label className="validation-check"><input type="checkbox" checked={result?.manualConfirmed??false} onChange={e=>confirmRule(mission.id,rule.id,e.target.checked)}/><span>{rule.name}</span></label>:<div className="validation-rule-name">{rule.name}</div>}<span className={"validation-status "+(result?.status==="passed"?"passed":result?.status==="failed"?"failed":"pending")}>{result?.status==="passed"?"CUMPLIDA":result?.status==="failed"?"NO CUMPLE":"PENDIENTE"}</span><button className="comment-button" onClick={()=>saveRuleAsTemplate(rule)}>{rule.templateId?"Actualizar plantilla vinculada":"Guardar plantilla"}</button><button className="comment-button" onClick={()=>startEditRule(mission.id,rule)}>Editar</button><button className="comment-button" onClick={()=>openCommentEditor(mission.id,rule.id)}>{result?.comment?"Editar comentario":"＋ Comentario"}</button><button className="comment-button" onClick={()=>removeRule(mission.id,rule.id)}>Eliminar</button>{commentEditor?.missionId===mission.id&&commentEditor.ruleId===rule.id&&<div className="comment-editor"><textarea value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Comentario opcional"/><div><button className="secondary" onClick={()=>setCommentEditor(null)}>Cancelar</button><button className="primary" onClick={saveRuleComment}>Guardar comentario</button></div></div>}{result?.message&&<p className="validation-comment">{result.message}</p>}{result?.comment&&<p className="validation-comment">{result.comment}</p>}</div>})}{!mission.requirements.length&&<p className="validation-empty">Todavía no hay requisitos de validación.</p>}</div>{(mission.assignmentHistory?.length??0)>0&&<div className="assignment-history"><small>Historial de asignaciones: {mission.assignmentHistory!.length} movimientos · último cambio {new Date(mission.assignmentHistory![mission.assignmentHistory!.length-1].at).toLocaleString("es-AR")}</small></div>}<div className="mission-actions">{mission.isOfficial&&mission.officialSnapshot&&<button onClick={()=>restoreOfficialMission(mission.id)}>Restaurar versión oficial</button>}<button onClick={()=>startEditMission(mission)}>Editar misión</button><button onClick={()=>{setMalIdEditor(malIdEditor===mission.id?null:mission.id);setMalIdDraft("");}}>＋ Asignar por MAL ID</button>{malIdEditor===mission.id&&<div className="mal-id-editor"><label>Buscá un anime por su ID de MyAnimeList</label><div><input inputMode="numeric" value={malIdDraft} onChange={e=>setMalIdDraft(e.target.value)} placeholder="Ej. 5114" onKeyDown={e=>e.key==="Enter"&&!malIdLoading&&void lookupAndAssignAnime(mission.id)}/><button className="primary" disabled={malIdLoading||!malIdDraft.trim()} onClick={()=>void lookupAndAssignAnime(mission.id)}>{malIdLoading?"Buscando...":"Buscar y asignar"}</button><button className="secondary" onClick={()=>setMalIdEditor(null)}>Cancelar</button></div><small>Se consulta MAL directamente. No se modifica tu lista personal.</small></div>}{mission.isOfficial?<span className="tag">MISIÓN OFICIAL</span>:<button onClick={()=>{if(window.confirm("Eliminar esta misión?")){addActivity("mission","Misión eliminada",mission.title,{missionId:mission.id});setAllMissions(old=>old.filter(m=>m.id!==mission.id));}}}>Eliminar misión</button>}</div></article>)}
+          {ruleEditor?.missionId===mission.id&&<div className="rule-editor"><b>{editingRuleId?"Editar requisito":ruleEditor.mode==="automatic"?"Nueva regla automática":ruleEditor.mode==="mixed"?"Nuevo requisito mixto":"Nuevo requisito manual"}</b>{ruleTemplates.length>0&&<><label>Usar una plantilla guardada</label><select aria-label="Plantilla de requisito" value={templateChoiceId} onChange={e=>{setTemplateChoiceId(e.target.value);if(e.target.value)applyRuleTemplate(e.target.value,false);else {setRuleTemplateLinkId(null);setTemplateLinkTouched(true);}}}><option value="">Elegir plantilla...</option>{ruleTemplates.map(t=><option key={t.id} value={t.id}>{t.name} · {t.rule.mode==="mixed"?"mixta":t.rule.mode==="manual"?"manual":"automática"}</option>)}</select><button className="comment-button" disabled={!templateChoiceId} onClick={()=>applyRuleTemplate(templateChoiceId,true)}>Vincular plantilla seleccionada</button>{ruleTemplateLinkId&&<><small>Los cambios de esta plantilla se pueden propagar a todas las misiones vinculadas.</small><button className="comment-button" onClick={()=>{setRuleTemplateLinkId(null);setTemplateChoiceId("");setTemplateLinkTouched(true);}}>Desvincular plantilla</button></>}</>}{ruleEditor.mode==="manual"?<><label>Qué requisito querés confirmar?</label><input value={ruleNameDraft} onChange={e=>setRuleNameDraft(e.target.value)} placeholder="Ej. El anime tiene más de 12 episodios"/></>:<>{ruleEditor.mode==="mixed"&&<><label>Nombre del requisito mixto</label><input value={ruleNameDraft} onChange={e=>setRuleNameDraft(e.target.value)} placeholder="Qué vas a comprobar manualmente"/></>}<label>Estructura de condiciones</label><RuleTreeEditor group={ruleLogicDraft} onChange={setRuleLogicDraft}/><small>Podés combinar condiciones y subgrupos. Cada grupo decide si exige todas (AND) o acepta cualquiera (OR). La evaluación se realiza por anime asignado.</small></>}<div className="form-actions"><button className="secondary" onClick={()=>{setRuleEditor(null);setEditingRuleId(null);setTemplateChoiceId("");setRuleTemplateLinkId(null);setTemplateLinkTouched(false);}}>Cancelar</button><button className="primary" onClick={saveRuleDraft} disabled={ruleEditor.mode==="manual"?!ruleNameDraft.trim():ruleEditor.mode==="mixed"?(!hasRuleCondition(ruleLogicDraft)||!ruleNameDraft.trim()):!hasRuleCondition(ruleLogicDraft)}>Guardar requisito</button></div></div>}{mission.requirements.map(rule=>{const result=mission.validationResults?.find(v=>v.ruleId===rule.id);return <div className="validation-item" key={rule.id}>{rule.mode==="manual"||rule.mode==="mixed"?<label className="validation-check"><input type="checkbox" checked={result?.manualConfirmed??false} onChange={e=>confirmRule(mission.id,rule.id,e.target.checked)}/><span>{rule.name}</span></label>:<div className="validation-rule-name">{rule.name}</div>}<span className={"validation-status "+(result?.status==="passed"?"passed":result?.status==="failed"?"failed":"pending")}>{result?.status==="passed"?"CUMPLIDA":result?.status==="failed"?"NO CUMPLE":"PENDIENTE"}</span><button className="comment-button" onClick={()=>saveRuleAsTemplate(rule)}>{rule.templateId?"Actualizar plantilla vinculada":"Guardar plantilla"}</button><button className="comment-button" onClick={()=>startEditRule(mission.id,rule)}>Editar</button><button className="comment-button" onClick={()=>openCommentEditor(mission.id,rule.id)}>{result?.comment?"Editar comentario":"＋ Comentario"}</button><button className="comment-button" onClick={()=>removeRule(mission.id,rule.id)}>Eliminar</button>{commentEditor?.missionId===mission.id&&commentEditor.ruleId===rule.id&&<div className="comment-editor"><textarea value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Comentario opcional"/><div><button className="secondary" onClick={()=>setCommentEditor(null)}>Cancelar</button><button className="primary" onClick={saveRuleComment}>Guardar comentario</button></div></div>}{result?.message&&<p className="validation-comment">{result.message}</p>}{result?.comment&&<p className="validation-comment">{result.comment}</p>}</div>})}{!mission.requirements.length&&<p className="validation-empty">Todavía no hay requisitos de validación.</p>}</div>{(mission.assignmentHistory?.length??0)>0&&<div className="assignment-history"><small>Historial de asignaciones: {mission.assignmentHistory!.length} movimientos · último cambio {new Date(mission.assignmentHistory![mission.assignmentHistory!.length-1].at).toLocaleString("es-AR")}</small></div>}<div className="mission-actions">{mission.isOfficial&&mission.officialSnapshot&&<button onClick={()=>restoreOfficialMission(mission.id)}>Restaurar versión oficial</button>}<button onClick={()=>startEditMission(mission)}>Editar misión</button><button onClick={()=>{setMalIdEditor(malIdEditor===mission.id?null:mission.id);setMalIdDraft("");}}>＋ Asignar por MAL ID</button>{malIdEditor===mission.id&&<div className="mal-id-editor"><label>Buscá un anime por su ID de MyAnimeList</label><div><input inputMode="numeric" value={malIdDraft} onChange={e=>setMalIdDraft(e.target.value)} placeholder="Ej. 5114" onKeyDown={e=>e.key==="Enter"&&!malIdLoading&&void lookupAndAssignAnime(mission.id)}/><button className="primary" disabled={malIdLoading||!malIdDraft.trim()} onClick={()=>void lookupAndAssignAnime(mission.id)}>{malIdLoading?"Buscando...":"Buscar y asignar"}</button><button className="secondary" onClick={()=>setMalIdEditor(null)}>Cancelar</button></div><small>Se consulta MAL directamente. No se modifica tu lista personal.</small></div>}{mission.isOfficial?<span className="tag">MISIÓN OFICIAL</span>:<button onClick={async()=>{if(window.confirm("Eliminar esta misión?")&&await beforeDeletion("Antes de eliminar la misión "+mission.title)){addActivity("mission","Misión eliminada",mission.title,{missionId:mission.id});setAllMissions(old=>old.filter(m=>m.id!==mission.id));}}}>Eliminar misión</button>}</div></article>)}
         </div>)}
         <div className="storage-note">Tus cambios se guardan localmente en este navegador. El historial de actividad también se incluye en los respaldos. La sincronización cifrada usa el Worker aislado de staging. La publicación y cualquier conexión de producción siguen pendientes de autorización.</div></>}
         </>}
-      </section>:<section className="panel module"><span className="module-icon">{sections.find(s=>s.name===active)?.icon}</span><small>MÓDULO VONPECO CHALLENGES</small><h2>{active}</h2><p>Esta sección ya tiene su lugar en la aplicación. La vamos a implementar por etapas, conservando tus decisiones y sin automatizar la asignación de anime.</p><span className="tag">EN CONSTRUCCIÓN</span></section>}
+      </section>:<section className="panel module"><span className="module-icon"><Trophy aria-hidden="true" focusable="false" /></span><small>MÓDULO YOJOHAN.</small><h2>{active}</h2><p>Esta sección ya tiene su lugar en la aplicación. La vamos a implementar por etapas, conservando tus decisiones y sin automatizar la asignación de anime.</p><span className="tag">EN CONSTRUCCIÓN</span></section>}
       <div className="quick-access" onTouchStart={e=>setTouchStartX(e.touches[0].clientX)} onTouchEnd={e=>{if(touchStartX!==null&&Math.abs(e.changedTouches[0].clientX-touchStartX)>70)setQuickMenuOpen(v=>!v);setTouchStartX(null);}}>
         {quickMenuOpen&&<div className="quick-menu"><div className="quick-menu-head"><b>Acceso rápido · {active}</b><select aria-label="Perfil activo del acceso rápido" value={activeProfileId} onChange={e=>setActiveProfileId(e.target.value)}>{profiles.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></div>{visibleCommands.map(command=><button key={command.id} onClick={()=>executeCommand(command)}>{command.favorite?"★ ":""}{command.name}</button>)}</div>}
         <div className="quick-favorites">{favoriteCommands.slice(0,4).map(command=><button key={command.id} onClick={()=>executeCommand(command)}>{command.name}</button>)}</div>
         <button className="quick-trigger" onClick={()=>setQuickMenuOpen(v=>!v)} aria-label="Abrir acceso rápido">⚡</button>
       </div>
-      <footer className="page-footer"><span>yojohan. · Hecho para tu forma de ver anime.</span><span>{lastSync?"MAL · "+lastSync:"ESPERANDO DATOS"}</span></footer>
+      <footer className="page-footer"><span>yojohan. · 四畳半</span><span>{lastSync?"MAL · "+lastSync:"ESPERANDO DATOS"}</span></footer>
     </main>
   </div>;
 }

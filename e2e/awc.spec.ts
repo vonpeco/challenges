@@ -80,12 +80,12 @@ test("local workspace survives reload and exports a valid backup", async ({ page
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole("button", { name: "Import" }).click();
-  page.once("dialog", dialog => dialog.accept());
   await page.locator(".import-file input[type=file]").setInputFiles({
     name: "awc2027-test-backup.json",
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(backup))
   });
+  await page.getByRole("button", { name: "Agregar desde el respaldo" }).click();
   await openChallenges(page);
   await expect(page.getByText("Misión de prueba E2E")).toBeVisible();
 });
@@ -1031,6 +1031,8 @@ test("cloud sync UI uploads only encrypted workspace data", async ({ page }) => 
 
 
 test("cloud sync surfaces local/remote conflicts and requires a choice before upload", async ({ page }) => {
+  const secret="d".repeat(64);
+  const remoteRecord=await encryptWorkspace({categories:[],missions:[],externalEntries:[],cachedEntries:[]},secret);
   let uploadBody = null;
   await page.route(cloudOrigin + "/api/workspace**", route => {
     if (route.request().method() === "GET") {
@@ -1042,8 +1044,8 @@ test("cloud sync surfaces local/remote conflicts and requires a choice before up
           record: {
             version: 1,
             updatedAt: "2026-12-01T00:00:00.000Z",
-            iv: "aWlpaWlpaWlpaWlp",
-            ciphertext: "Y2lwaGVydGV4dA=="
+            iv: remoteRecord.iv,
+            ciphertext: remoteRecord.ciphertext
           }
         })
       });
@@ -1071,7 +1073,8 @@ test("cloud sync surfaces local/remote conflicts and requires a choice before up
   await page.getByRole("button", { name: "Guardar misión", exact: true }).click();
 
   await page.locator("button.nav").filter({ hasText: "Settings" }).click();
-  await page.getByRole("button", { name: "Generar código nuevo" }).click();
+  await page.getByPlaceholder("ID.secreto · pegá tu código en otro dispositivo").fill("a".repeat(32)+"."+secret);
+  await page.getByRole("button", { name: "Guardar código" }).click();
   await expect(page.locator(".cloud-conflict")).toContainText("Hay dos versiones diferentes");
   await expect(page.getByRole("button", { name: "Usar versión de la nube" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Conservar este dispositivo" })).toBeVisible();
@@ -1206,30 +1209,136 @@ test("90s candidates persist and count as assignments only when selected", async
     if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
       challenges:[{id:"90s-decade",name:"90's Decade",kind:"permanent",status:"active"}],
       criteriaPacks:[{id:"test-90s",challengeId:"90s-decade",title:"Test 90s",originalText:"TV",createdAt:now,updatedAt:now,
-        criteria:[{id:"test-tv",order:0,title:"TV de prueba",sourceText:"TV",group:"TV",difficulty:["easy"],
-          validationMode:"manual",automaticRule:null,status:"not_started",assignedAnimeIds:[],notes:"",evidenceIds:[]}]}]
+        criteria:[{id:"test-tv",order:0,title:"TV de prueba",sourceText:"TV",group:"TV",difficulty:["medium"],
+          validationMode:"manual",automaticRule:null,status:"not_started",assignedAnimeIds:[],notes:"",evidenceIds:[]},
+          {id:"test-ova",order:1,title:"OVA de prueba",sourceText:"OVA",group:"OVA",difficulty:["medium"],
+           validationMode:"manual",automaticRule:null,status:"completed",assignedAnimeIds:[789],notes:"Progreso anterior",evidenceIds:[]}]}]
     }));
   },{workspaceKey,now});
   await page.route(malOrigin+"/api/anime/**",route=>route.fulfill({status:404,json:{}}));
   const open90s=async()=>{
     await page.locator("button.nav").filter({hasText:"Challenges"}).click();
     await page.locator(".challenge-row").filter({hasText:"90's Decade"}).locator(".command-actions button").first().click();
-    await page.getByText(/Candidatos \(/).click();
+
   };
   await page.goto("./");
   await open90s();
+  await page.getByRole("button",{name:/Medium 25/}).click();
+  const medium=page.locator(".criteria-saved-item").filter({hasText:"Test 90s"});
+  const first=medium.locator(".criteria-saved-row").first();
+  const second=medium.locator(".criteria-saved-row").last();
+  await first.getByText("Candidatos (0)").click();
   const input=page.getByRole("spinbutton",{name:"ID MAL del candidato para TV de prueba"});
+  const summary=await first.getByText("Candidatos (0)").boundingBox();
+  const field=await input.boundingBox();
+  expect(summary).not.toBeNull();
+  expect(field).not.toBeNull();
+  expect(Math.abs(field!.x-summary!.x)).toBeLessThan(2);
+  expect(field!.y).toBeGreaterThan(summary!.y+summary!.height);
   for(const id of ["123","456"]){
     await input.fill(id);
     await page.getByRole("button",{name:"Guardar candidato",exact:true}).click();
   }
-  await expect(page.getByLabel(/IDs MAL asignados/)).toHaveValue("");
+  await expect(first.getByLabel(/IDs MAL asignados/)).toHaveValue("");
+  await expect(second.getByLabel(/IDs MAL asignados/)).toHaveValue("789");
+  await expect(second.getByLabel(/Estado de consigna/)).toHaveValue("completed");
   await page.reload();
   await open90s();
-  await expect(page.getByText("Candidatos (2)")).toBeVisible();
+  await expect(medium).toBeVisible();
+  await expect(second.getByLabel(/IDs MAL asignados/)).toHaveValue("789");
+  await first.getByText("Candidatos (2)").click();
   await page.getByRole("button",{name:"Asignar MAL #456"}).click();
-  await expect(page.getByLabel(/IDs MAL asignados/)).toHaveValue("456");
+  await expect(first.getByLabel(/IDs MAL asignados/)).toHaveValue("456");
   await expect(page.getByText("Candidatos (1)")).toBeVisible();
   await page.getByRole("button",{name:"Quitar candidato MAL #123"}).click();
-  await expect(page.getByText("Candidatos (0)")).toBeVisible();
+  await expect(first.getByText("Candidatos (0)")).toBeVisible();
+});
+
+test("backup preview protects historical challenges and restores them from the local history", async ({page})=>{
+  const current={id:"awc-2025",name:"AWC 2025",kind:"annual",status:"completed",year:2025};
+  const incoming={id:"awc-2026",name:"AWC 2026",kind:"annual",status:"completed",year:2026};
+  const feedPost={id:"keep-post",createdAt:"2026-01-01T00:00:00.000Z",text:"Conservar este post",visibility:"public",spoiler:false};
+  await page.addInitScript(({workspaceKey,current,feedPost})=>{
+    if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
+      challenges:[current],feedPosts:[feedPost]
+    }));
+  },{workspaceKey,current,feedPost});
+  await page.goto("./");
+  async function openImport() {
+    await page.locator("button.nav").filter({hasText:"Import"}).click();
+  }
+  const importFile=()=>page.locator(".import-file input[type=file]").setInputFiles({
+    name:"anterior.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({format:"awc2027-backup",version:1,challenges:[incoming],categories:[],missions:[],externalEntries:[]}))
+  });
+  const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),workspaceKey);
+  await openImport();
+  await importFile();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeVisible();
+  await expect(page.getByRole("row",{name:/Publicaciones y borradores/})).toHaveText(/Publicaciones y borradores001/);
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).challenges.map(item=>item.id)).toEqual(expect.arrayContaining([current.id,incoming.id]));
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+
+  await importFile();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Reemplazar todo",exact:true}).click();
+  await expect(page.getByText("Antes de reemplazar el espacio", {exact:true})).toBeVisible();
+  expect((await stored()).feedPosts).toEqual([]);
+  await page.reload();
+  await openImport();
+  const checkpoint=page.getByText("Antes de reemplazar el espacio",{exact:true});
+  await expect(checkpoint).toBeVisible();
+  const review=checkpoint.locator("xpath=ancestor::div[contains(@class,'detail')]").getByRole("button",{name:"Revisar copia"});
+  await review.click();
+  await page.getByLabel("Qué agregar").selectOption("post/"+feedPost.id);
+  await expect(page.getByRole("button",{name:"Reemplazar todo",exact:true})).toBeDisabled();
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  expect((await stored()).challenges.map(item=>item.id)).not.toContain(current.id);
+  await review.click();
+  await page.getByLabel("Qué agregar").selectOption("challenge/"+current.id);
+  await page.getByRole("button",{name:"Agregar desde el respaldo"}).click();
+  await expect(page.getByRole("heading",{name:"Vista previa del respaldo"})).toBeHidden();
+  expect((await stored()).feedPosts).toEqual([feedPost]);
+  expect((await stored()).challenges.map(item=>item.id)).toEqual(expect.arrayContaining([current.id,incoming.id]));
+});
+
+test("challenge order persists and is sent in the public snapshot", async ({page})=>{
+  const challenges=[
+    {id:"awc-2027",name:"AWC 2027",kind:"annual",status:"active",year:2027},
+    {id:"90s-decade",name:"90's Decade",kind:"permanent",status:"active"},
+    {id:"awc-2025",name:"AWC 2025",kind:"annual",status:"completed",year:2025}
+  ];
+  await page.addInitScript(({workspaceKey,challenges})=>{
+    if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
+      challenges,syncCode:"a".repeat(32)+"."+"b".repeat(64)
+    }));
+  },{workspaceKey,challenges});
+  await page.route(cloudOrigin+"/api/workspace**",route=>route.fulfill({json:{version:0,record:null}}));
+  let published;
+  await page.route(cloudOrigin+"/api/publication**",async route=>{
+    published=route.request().postDataJSON().publication;
+    await route.fulfill({json:{ok:true}});
+  });
+  async function openOrder() {
+    await page.locator("button.nav").filter({hasText:"Challenges"}).click();
+    await page.getByText("Orden de los challenges",{exact:true}).click();
+  }
+  await page.goto("./");
+  await openOrder();
+  await page.getByRole("button",{name:"Subir AWC 2025"}).click();
+  await page.getByRole("button",{name:"Subir AWC 2025"}).click();
+  await expect(page.getByRole("button",{name:"Subir AWC 2025"})).toBeDisabled();
+  await page.reload();
+  await openOrder();
+  const ordered=page.getByRole("list",{name:"Orden de los challenges"});
+  await expect(ordered.getByRole("listitem").first()).toContainText("AWC 2025");
+  await page.locator("button.nav").filter({hasText:"Settings"}).click();
+  await page.getByRole("button",{name:"Publicar / actualizar"}).click();
+  await expect(page.getByText(/Publicado correctamente/)).toBeVisible();
+  expect(published.challenges.map(challenge=>challenge.id)).toEqual(["awc-2025","awc-2027","90s-decade"]);
 });
