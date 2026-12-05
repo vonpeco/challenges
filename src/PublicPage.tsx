@@ -1,3 +1,4 @@
+import { Newspaper, Trophy, CalendarDays, Mail, ExternalLink } from "lucide-react";
 import { Brand, BRAND_TAGLINE } from "./Brand";
 import AskPeco from "./AskPeco";
 import Schedule from "./Schedule";
@@ -113,7 +114,7 @@ export default function PublicPage() {
   return <main className="public-shell">
     {identity}
     <MalBanner />
-    <nav className="public-challenge-tabs" aria-label="Secciones">{([["feed","Feed"],["challenges","Challenges"],["schedule","Schedule"],["ask","Ask Peco"]] as const).map(([id,label])=><button key={id} type="button" className={section===id?"active":""} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}>{label}</button>)}</nav>
+    <div className="public-layout"><nav className="public-section-nav" aria-label="Secciones"><span className="public-nav-heading">Navegación</span>{([["feed","Feed",Newspaper],["challenges","Challenges",Trophy],["schedule","Schedule",CalendarDays],["ask","Ask Peco",Mail]] as const).map(([id,label,Icon])=><button key={id} type="button" className={section===id?"active":""} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}<a className="public-nav-mal" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true"/><span>MyAnimeList</span></a></nav><div className="public-section-content">
     {section==="feed"?<>{postId&&<div className="feed-shell"><button type="button" className="feed-chip" onClick={()=>{const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}>← Volver al Feed</button>{!(publication.feedPosts??[]).some(p=>p.visibility!=="private"&&p.draft!==true&&p.id===postId)&&<p className="feed-empty">Esta publicación no está disponible.</p>}</div>}<FeedTimeline likesApi={API} slug={slug} key={postId} posts={(publication.feedPosts??[]).filter(p=>p.visibility!=="private"&&p.draft!==true&&(!postId||p.id===postId))}/></>:section==="schedule"?<Schedule publicView/>:section==="ask"?<AskPeco api={API} slug={slug}/>:<>
 
     {publication.challenges.length > 1 && <nav className="public-challenge-tabs" aria-label="Challenges">
@@ -170,6 +171,7 @@ export default function PublicPage() {
       {!visibleCriteria.length && !(nineties && unselected>0 && (selectedDifficulty==="all" || selectedDifficulty==="pending_validation")) && <p className="public-empty">No hay consignas para este estado.</p>}
     </>}
     </>}
+    </div></div>
     <footer className="public-footer"><span>yojohan. · <span lang="ja">四畳半</span></span><span>Actualizado {publication.updatedAt ? new Date(publication.updatedAt).toLocaleDateString("es-AR") : "recientemente"}</span></footer>
   </main>;
 }
