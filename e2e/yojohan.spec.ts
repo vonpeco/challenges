@@ -17,7 +17,7 @@ test.describe("Android navigation", () => {
     const quickBounds = (await quickAccess.boundingBox())!;
     expect(quickBounds.y + quickBounds.height).toBeLessThan(navBounds.y);
 
-    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings"];
+    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule"];
     await expect(navigation.getByRole("button")).toHaveCount(sections.length);
     for (const section of sections) {
       const button = navigation.getByRole("button", { name: section, exact: true });
