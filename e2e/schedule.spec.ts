@@ -23,3 +23,17 @@ test("Schedule reports Worker failure",async ({page})=>{
  await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
  await expect(page.getByRole("alert").filter({hasText:"HTTP 503"})).toBeVisible();
 });
+
+ test("Mobile Schedule switches days without horizontal calendar scrolling",async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.setFixedTime(new Date("2026-12-05T12:00:00Z"));
+ await page.route("**/api/schedule",route=>route.fulfill({json:[{title:"Monday anime",route:"monday",episodeDate:"2026-11-30T12:00:00Z",episodeNumber:1}]}));
+ await page.goto("./");
+ await page.getByRole("button",{name:"Schedule",exact:false}).first().click();
+ const picker=page.locator(".schedule-day-picker");
+ await expect(picker).toBeVisible();
+ await expect(picker.locator("button")).toHaveCount(7);
+ await picker.locator("button").first().click();
+ await expect(page.getByRole("link",{name:/Monday anime/})).toBeVisible();
+ await expect(picker.locator("button").first()).toHaveAttribute("aria-pressed","true");
+ });
