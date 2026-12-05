@@ -1,0 +1,31 @@
+name: Schedule matching regression
+on:
+  pull_request:
+    paths: ['src/Schedule.tsx', '.github/workflows/schedule-match-regression.yml']
+  workflow_dispatch:
+jobs:
+  live-match:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const get=async url=>{const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+          const items=await get('https://vonpeco-schedule.madcapsoru.workers.dev/api/schedule');
+          const filterEntries=[];let offset=0;
+          for(let p=0;p<100;p++){const b=await get('https://mal-awc2027.madcapsoru.workers.dev/api/animelist?user=VonPeco&offset='+offset);filterEntries.push(...b.data);if(!b.paging?.next)break;if(!b.data.length)throw Error('empty page');offset+=b.data.length;}
+          const source=fs.readFileSync('src/Schedule.tsx','utf8');
+          const normalize=eval(source.match(/const normalize=(.*);/)[1].replace('(s:string)','(s)'));
+          const fn=source.match(/const statusFor=([\s\S]*?\n \};)/)[1].replace('(x:Airing)','(x)').replace('(s:string)','(s)').replace('(t):t is string=>','(t)=>');
+          const statusFor=eval(fn);
+          for(const pattern of [/ao.no.hako.*(?:2|second)|blue.box.*(?:2|second)/i,/steel.ball.run/i]){
+            const rows=items.filter(x=>[x.title,x.romaji,x.english,x.route].some(t=>pattern.test(t||'')));
+            const entries=filterEntries.filter(e=>pattern.test(JSON.stringify(e.node)));
+            console.log(JSON.stringify({rows:rows.map(x=>({title:x.title,malId:x.malId,route:x.route,status:statusFor(x)})),entries:entries.map(e=>({node:e.node,status:e.list_status?.status}))}));
+            if(!rows.length||!rows.some(x=>statusFor(x)==='watching'))process.exitCode=1;
+          }
+          JS
