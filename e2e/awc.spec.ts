@@ -1306,3 +1306,39 @@ test("backup preview protects historical challenges and restores them from the l
   expect((await stored()).feedPosts).toEqual([feedPost]);
   expect((await stored()).challenges.map(item=>item.id)).toEqual(expect.arrayContaining([current.id,incoming.id]));
 });
+
+test("challenge order persists and is sent in the public snapshot", async ({page})=>{
+  const challenges=[
+    {id:"awc-2027",name:"AWC 2027",kind:"annual",status:"active",year:2027},
+    {id:"90s-decade",name:"90's Decade",kind:"permanent",status:"active"},
+    {id:"awc-2025",name:"AWC 2025",kind:"annual",status:"completed",year:2025}
+  ];
+  await page.addInitScript(({workspaceKey,challenges})=>{
+    if(!localStorage.getItem(workspaceKey))localStorage.setItem(workspaceKey,JSON.stringify({
+      challenges,syncCode:"a".repeat(32)+"."+"b".repeat(64)
+    }));
+  },{workspaceKey,challenges});
+  await page.route(cloudOrigin+"/api/workspace**",route=>route.fulfill({json:{version:0,record:null}}));
+  let published;
+  await page.route(cloudOrigin+"/api/publication**",async route=>{
+    published=route.request().postDataJSON().publication;
+    await route.fulfill({json:{ok:true}});
+  });
+  async function openOrder() {
+    await page.locator("button.nav").filter({hasText:"Challenges"}).click();
+    await page.getByText("Orden de los challenges",{exact:true}).click();
+  }
+  await page.goto("./");
+  await openOrder();
+  await page.getByRole("button",{name:"Subir AWC 2025"}).click();
+  await page.getByRole("button",{name:"Subir AWC 2025"}).click();
+  await expect(page.getByRole("button",{name:"Subir AWC 2025"})).toBeDisabled();
+  await page.reload();
+  await openOrder();
+  const ordered=page.getByRole("list",{name:"Orden de los challenges"});
+  await expect(ordered.getByRole("listitem").first()).toContainText("AWC 2025");
+  await page.locator("button.nav").filter({hasText:"Settings"}).click();
+  await page.getByRole("button",{name:"Publicar / actualizar"}).click();
+  await expect(page.getByText(/Publicado correctamente/)).toBeVisible();
+  expect(published.challenges.map(challenge=>challenge.id)).toEqual(["awc-2025","awc-2027","90s-decade"]);
+});
