@@ -11,6 +11,7 @@ export default function Schedule(){
  const [query,setQuery]=useState("");
  const [hideChinese,setHideChinese]=useState(false);
  const [revision,setRevision]=useState(0);
+ const [selectedDay,setSelectedDay]=useState<string|null>(null);
  useEffect(()=>{
   const controller=new AbortController();
   async function load(){try{
@@ -34,8 +35,10 @@ export default function Schedule(){
  <div className="panel-head"><div><h2>Schedule</h2><p>Calendario semanal SUB · Argentina (UTC−3)</p></div><button className="secondary" onClick={()=>{setLoading(true);setRevision(n=>n+1);}}>Actualizar</button></div>
  <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center",marginBottom:16}}><input aria-label="Buscar anime" placeholder="Buscar anime" value={query} onChange={e=>setQuery(e.target.value)}/><label><input type="checkbox" checked={hideChinese} onChange={e=>setHideChinese(e.target.checked)}/> Ocultar donghua</label></div>
  {loading&&<p role="status">Cargando calendario…</p>}{error&&<p role="alert">No se pudo actualizar: {error}</p>}
- <div style={{overflowX:"auto"}}><div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(110px,1fr))",gap:6,minWidth:812}}>
- {days.map(day=>{const key=dateKey(day);const rows=filtered.filter(x=>dateKey(new Date(x.episodeDate))===key);return <div key={key} style={{minWidth:0}}>
+ <style>{`.schedule-day-picker{display:none}.schedule-week{display:grid;grid-template-columns:repeat(7,minmax(110px,1fr));gap:6px;min-width:812px}@media(max-width:700px){.schedule-day-picker{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.schedule-week{grid-template-columns:minmax(0,1fr);min-width:0}.schedule-week .schedule-day:not(.schedule-selected){display:none}.schedule-day a{max-width:180px;display:inline-block!important;vertical-align:top;width:46%;margin-right:4%}}`}</style>
+ <div className="schedule-day-picker" aria-label="Elegir día">{days.map(day=>{const key=dateKey(day);return <button type="button" key={key} aria-pressed={key===(selectedDay??today)} onClick={()=>setSelectedDay(key)}>{new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"numeric",timeZone:zone}).format(day)}</button>;})}</div>
+ <div style={{overflowX:"auto"}}><div className="schedule-week">
+ {days.map(day=>{const key=dateKey(day);const rows=filtered.filter(x=>dateKey(new Date(x.episodeDate))===key);return <div key={key} className={"schedule-day"+(key===(selectedDay??today)?" schedule-selected":"")} style={{minWidth:0}}>
  <h3 style={{margin:"0 0 8px",padding:8,textAlign:"center",fontSize:13,borderRadius:6,background:key===today?"#7651b5":"transparent",color:key===today?"white":undefined}}>{new Intl.DateTimeFormat("es-AR",{weekday:"short",day:"numeric",month:"numeric",timeZone:zone}).format(day)}</h3>
  {rows.map(x=>{const delayed=x.airingStatus?.startsWith("delayed");return <a key={x.route+"-"+x.episodeDate+"-"+x.episodeNumber} href={"https://animeschedule.net/anime/"+encodeURIComponent(x.route)} target="_blank" rel="noreferrer" style={{display:"block",color:"inherit",textDecoration:"none",marginBottom:8}}>
  <div style={{fontSize:11,display:"flex",justifyContent:"space-between"}}><span>EP {x.episodeNumber}</span><span>{time(x.episodeDate)}</span></div>
