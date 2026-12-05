@@ -1219,6 +1219,12 @@ test("90s candidates persist and count as assignments only when selected", async
   await page.goto("./");
   await open90s();
   const input=page.getByRole("spinbutton",{name:"ID MAL del candidato para TV de prueba"});
+  const summary=await page.getByText("Candidatos (0)").boundingBox();
+  const field=await input.boundingBox();
+  expect(summary).not.toBeNull();
+  expect(field).not.toBeNull();
+  expect(Math.abs(field!.x-summary!.x)).toBeLessThan(2);
+  expect(field!.y).toBeGreaterThan(summary!.y+summary!.height);
   for(const id of ["123","456"]){
     await input.fill(id);
     await page.getByRole("button",{name:"Guardar candidato",exact:true}).click();
