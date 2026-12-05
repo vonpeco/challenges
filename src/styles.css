@@ -312,3 +312,6 @@
 .challenge-order{margin:12px 0;text-align:left}
 .challenge-order summary{cursor:pointer}
 .challenge-order ol{list-style:none;margin:0;padding:0}
+
+/* Nine sections: reserve three mobile navigation rows. */
+@media(max-width:720px){.sidebar nav{z-index:21}.shell .quick-access{bottom:calc(166px + env(safe-area-inset-bottom))} .shell main{padding-bottom:calc(220px + env(safe-area-inset-bottom))}}
