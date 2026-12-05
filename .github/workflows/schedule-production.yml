@@ -1,0 +1,60 @@
+name: Schedule production verification
+on:
+  workflow_run:
+    workflows: ["Deploy VonPeco Challenges to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/schedule-production.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check public HTML, JavaScript and rendered navigation
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from '@playwright/test';
+          import assert from 'node:assert/strict';
+          const url = 'https://vonpeco.github.io/challenges/';
+          const browser = await chromium.launch();
+          try {
+            for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
+              const context = await browser.newContext({viewport,serviceWorkers:'block'});
+              const page = await context.newPage();
+              page.on('pageerror', error => console.log('PAGE ERROR:', error.message));
+              page.on('console', msg => { if(msg.type()==='error') console.log('CONSOLE:', msg.text()); });
+              const response = await page.goto(url+'?verify='+Date.now(), {waitUntil:'domcontentloaded'});
+              assert.ok(response?.ok(), 'Public HTML failed');
+              console.log('HTML URL:', page.url(), 'SCRIPTS:', await page.locator('script[src]').evaluateAll(s=>s.map(x=>x.src)));
+              const nav = page.getByRole('navigation',{name:'Navegación principal'});
+              try {
+                await nav.getByRole('button',{name:'Schedule',exact:true}).waitFor({state:'visible',timeout:30000});
+                console.log('NAV:', await nav.innerText());
+                await nav.getByRole('button',{name:'Schedule',exact:true}).click();
+                await page.getByRole('heading',{name:'Calendario semanal de emisiones'}).waitFor({state:'visible',timeout:15000});
+              } catch (error) {
+                console.log('BODY:', (await page.locator('body').innerText()).slice(0,4000));
+                await page.screenshot({path:'schedule-failure-'+viewport.width+'.png',fullPage:true});
+                throw error;
+              } finally { await context.close(); }
+            }
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: schedule-production-diagnostics
+          path: schedule-failure-*.png
+          if-no-files-found: ignore
