@@ -1,6 +1,6 @@
 import Schedule from "./Schedule";
 import SeasonalPlanner from "./SeasonalPlanner";
-import { House, Settings, SlidersHorizontal, Upload, type LucideIcon } from "lucide-react";
+import { Trophy, House, Settings, SlidersHorizontal, Upload, type LucideIcon } from "lucide-react";
 import { FeedIcon, ChallengesIcon, ScheduleIcon, SeasonalIcon, AskIcon, StatisticsIcon } from "./NavigationIcons";
 import { Brand, BRAND_TAGLINE } from "./Brand";
 import {readBackupHistory,saveBackupCheckpoint,type WorkspaceCheckpoint} from "./backupHistory";

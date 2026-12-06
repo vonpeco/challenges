@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Trophy } from "lucide-react";
 import { FeedIcon, ChallengesIcon, ScheduleIcon, SeasonalIcon, AskIcon, StatisticsIcon, HistoryIcon } from "./NavigationIcons";
 import { Brand, BRAND_TAGLINE } from "./Brand";
 import AskPeco from "./AskPeco";
