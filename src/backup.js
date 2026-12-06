@@ -254,6 +254,7 @@ export function addFromBackup(current,incoming) {
         before.set(id,{...pack,criteria:[...pack.criteria,...incomingPack.criteria.filter(item=>!existingIds.has(item.id))]});
       }
     }
+    if(key==="favorites") for(const [year,item] of after){const existing=before.get(year);if(existing)before.set(year,{candidateIds:[...new Set([...existing.candidateIds,...item.candidateIds])],winnerId:existing.winnerId??item.winnerId});}
     for(const [id,item] of after) if(!before.has(id))before.set(id,item);
     combined[key]=(key==="dateOverrides"||key==="favorites")?Object.fromEntries(before):[...before.values()];
   }
