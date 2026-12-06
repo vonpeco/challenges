@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+test.beforeEach(async({page})=>{await page.route("https://jikan.lucashdo.com/v1/anime/**",r=>r.fulfill({json:{data:{malId:Number(new URL(r.request().url()).pathname.split("/").pop()),studios:[],genres:[],synopsis:null},meta:{}}}))});
 test("Seasonal planner uses public catalog and independent browser selections",async({page})=>{
  await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
  await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>r.fulfill({json:{data:[{malId:11,title:"Next anime",type:"TV",episodes:12,imageUrl:"https://cdn.myanimelist.net/images/anime/1/1.jpg",startDate:"20270100",members:100,continuing:false}],meta:{stale:false}}}));
@@ -52,4 +53,24 @@ test("groups TV, ONA, movies and confirmed leftovers in both layouts",async({pag
  await page.reload();await page.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
  await expect(page.locator(".seasonal-grid .seasonal-card")).toHaveCount(4);
  await expect(page.getByRole("combobox",{name:"Selection for TV premiere"})).toHaveValue("considering");
+});
+
+test("rich cards keep fixed height with long text and expose full detail",async({page})=>{
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>r.fulfill({json:{data:[{malId:11,title:"Short",type:"TV",startDate:"20270108",members:100},{malId:12,title:"A very long title ".repeat(12),type:"TV",members:50}],meta:{}}}));
+ await page.route("https://jikan.lucashdo.com/v1/anime/**",r=>{const id=Number(new URL(r.request().url()).pathname.split("/").pop());return r.fulfill({json:{data:{malId:id,studios:[{name:"Studio Example"}],genres:[{name:"Music"},{name:"Romance"}],source:"Manga",synopsis:"Full synopsis example. ".repeat(id===11?70:1),episodes:12},meta:{}}})});
+ await page.goto("/share/vonpeco-challenges");await page.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
+ await page.getByRole("button",{name:"Grid",exact:true}).click();
+ const cards=page.locator(".seasonal-card");await expect(cards).toHaveCount(2);
+ await cards.first().scrollIntoViewIfNeeded();
+ await expect(cards.first()).toContainText("Studio Example");await expect(cards.first()).toContainText("Manga");await expect(cards.first()).toContainText("Music");await expect(cards.first()).toContainText("January 8, 2027");
+ await page.setViewportSize({width:1280,height:900});
+ await page.locator(".seasonal-planner").evaluate(el=>{(el as HTMLElement).style.maxWidth="663px"});
+ const desktopGeometry=await cards.evaluateAll(els=>els.map(e=>{const b=e.getBoundingClientRect();const footer=e.querySelector(".seasonal-card-footer")!.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,footerFits:footer.bottom<=b.bottom&&footer.right<=b.right}}));
+ expect(desktopGeometry[0].y).toBe(desktopGeometry[1].y);expect(desktopGeometry[0].x).toBeLessThan(desktopGeometry[1].x);expect(desktopGeometry[0].w).toBeCloseTo(desktopGeometry[1].w,1);expect(desktopGeometry.every(b=>b.h===260&&b.w<=332&&b.footerFits)).toBe(true);
+ await cards.first().getByRole("button",{name:"Details",exact:true}).click();await expect(page.getByRole("dialog",{name:"Details for Short"})).toContainText("Full synopsis example.");
+ await page.getByRole("button",{name:"Close",exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ expect(await cards.evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height))).toEqual([260,260]);
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });

@@ -50,3 +50,46 @@
 .seasonal-card[data-choice="considering"] select{border-color:#9b7948;color:#f0c178}
 .seasonal-card[data-choice="skipping"] select{border-color:#87515b;color:#eda0ad}
 @media(max-width:600px){.seasonal-list.seasonal-grid{grid-template-columns:1fr}.seasonal-grid .seasonal-card{grid-template-columns:minmax(100px,40%) minmax(0,1fr)}}
+
+/* Consistent card geometry, even when title or synopsis is unusually long. */
+.seasonal-planner{--yo-heading:"Space Grotesk","DM Sans",sans-serif}
+.seasonal-list.seasonal-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:stretch}
+.seasonal-grid .seasonal-card,.seasonal-list.seasonal-list:not(.seasonal-grid) .seasonal-card{height:260px;min-height:260px;max-height:260px;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:0;padding:0;align-items:stretch;overflow:hidden;background:#17151f}
+.seasonal-list.seasonal-list:not(.seasonal-grid) .seasonal-card{grid-template-columns:145px minmax(0,1fr)}
+.seasonal-grid .seasonal-cover,.seasonal-list .seasonal-cover{position:relative;min-height:0;height:100%;aspect-ratio:auto;border-radius:0;overflow:hidden}
+.seasonal-cover img{position:absolute;inset:0;object-fit:cover;object-position:center top}
+.seasonal-cover-label{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#100d18 24%);padding:23px 9px 10px;min-width:0}
+.seasonal-grid .seasonal-cover .seasonal-title{margin:0;padding:0;background:none;font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.seasonal-cover-label p{font-size:11px;color:#c8a6f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:5px 0 0}
+.seasonal-list .seasonal-info{display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;gap:5px;padding:11px}
+.seasonal-list-title{min-width:0;flex-shrink:0}
+.seasonal-list-title .seasonal-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seasonal-list-title p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seasonal-card-meta{display:flex;align-items:start;justify-content:space-between;gap:5px;flex-shrink:0;min-width:0}
+.seasonal-card-meta>div{min-width:0}
+.seasonal-card-meta .seasonal-air-label{font-size:10px;color:var(--yo-muted)}
+.seasonal-card-meta .seasonal-date{font:600 15px/1.3 var(--yo-heading);color:#eeeaf4}
+.seasonal-popularity{display:flex;align-items:center;gap:3px;color:#c8a6f5;font-size:10px;white-space:nowrap}
+.seasonal-source{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex-shrink:0}
+.seasonal-synopsis{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;font-size:11px;line-height:1.5;color:#c2bacd;overflow-wrap:anywhere}
+.seasonal-card-footer{display:grid;gap:6px;flex-shrink:0;min-width:0;margin-top:auto}
+.seasonal-genres{display:flex;gap:4px;overflow:hidden;min-height:18px}
+.seasonal-genres span{font-size:9px;padding:3px 7px;white-space:nowrap;background:#352842;color:#ddc4ff;border-radius:10px;overflow:hidden;text-overflow:ellipsis}
+.seasonal-actions{display:flex;align-items:center;gap:5px;min-width:0}
+.seasonal-grid .seasonal-actions select,.seasonal-list .seasonal-actions select{flex:1;width:0;min-width:0;margin:0;padding:6px 4px;font-size:11px}
+.seasonal-planner .seasonal-more{padding:6px 5px;font-size:10px;flex-shrink:0}
+.seasonal-detail-dialog{max-width:min(560px,calc(100vw - 32px));max-height:80vh;overflow:auto;background:#1b1824;color:#eeeaf4;border:1px solid #4a3b60;border-radius:10px;padding:20px}
+.seasonal-detail-dialog::backdrop{background:#0009}
+.seasonal-dialog-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.seasonal-dialog-heading h3{margin:0;font-size:19px;overflow-wrap:anywhere}
+.seasonal-detail-dialog p{font-size:13px;line-height:1.6;color:#c2bacd}
+.seasonal-full-synopsis{white-space:pre-wrap}
+.seasonal-detail-dialog a{color:#c8a6f5;display:block;margin-top:10px}
+@media(max-width:600px){.seasonal-list.seasonal-grid{grid-template-columns:minmax(0,1fr)}.seasonal-list.seasonal-list:not(.seasonal-grid) .seasonal-card{grid-template-columns:95px minmax(0,1fr)}.seasonal-list .seasonal-info{padding:9px}.seasonal-grid .seasonal-card{grid-template-columns: minmax(0,38%) minmax(0,1fr)}}
+
+/* Preserve the existing compact grid width. Reserve the footer while keeping metadata readable. */
+.seasonal-grid .seasonal-source{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.3}
+.seasonal-grid .seasonal-info{padding:9px;gap:5px}
+.seasonal-grid .seasonal-card-meta .seasonal-date{font-size:14px}
+.seasonal-grid .seasonal-synopsis{scrollbar-gutter:stable}
+.seasonal-grid .seasonal-cover-label{padding-inline:8px}
