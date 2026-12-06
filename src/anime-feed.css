@@ -108,3 +108,27 @@
 .feed-journal .feed-comment-actions{flex:1;justify-content:space-between;gap:10px}.feed-journal .feed-public-actions :is(.feed-like,.feed-action){min-height:36px;color:#b4a7c8;padding:6px 9px;border-radius:8px}.feed-journal .feed-public-actions .feed-like.liked{color:#c69bfa}
 .feed-journal :is(button,select):hover:not(:disabled){border-color:var(--journal-accent)}.feed-journal :is(button,input,select,a,summary):focus-visible{outline:2px solid var(--journal-accent);outline-offset:2px}
 @media(max-width:600px){.feed-timeline.feed-journal{margin-top:14px;gap:12px}.feed-journal .feed-post{padding:13px}.feed-journal .feed-public-actions :is(.feed-like,.feed-action){min-height:44px}.feed-journal .feed-public-actions,.feed-journal .feed-comment-actions{gap:7px}.feed-journal .feed-anime-context{padding:9px}.feed-journal .feed-text{font-size:14px}.feed-journal .feed-picker select{flex-basis:115px}.feed-journal .feed-youtube-preview,.feed-journal .feed-youtube iframe{max-height:none}}
+
+.feed-x-card {
+  width: 100%;
+  max-width: 380px;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 6px;
+  border: 1px solid #3a3146;
+  border-radius: 14px;
+  background: #18151f;
+}
+.feed-x-card iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  color-scheme: dark;
+}
+.feed-x-source {
+  display: inline-block;
+  margin: 5px 6px 2px;
+  color: #d9b9fc;
+  font-size: 12px;
+}
