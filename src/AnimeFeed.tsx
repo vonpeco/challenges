@@ -94,7 +94,9 @@ function XVideoFrame({id}: {id:string}) {
  },[origin]);
  const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
  const scale = 0.85;
- return <div className="feed-x-video-viewport" style={{height:height * scale}}>
+ // X limits its embedded tweet to 550 CSS pixels; do not expose the iframe gutter.
+ const maxWidth = 550 * scale;
+ return <div className="feed-x-video-viewport" style={{height:height * scale,maxWidth}}>
   <iframe ref={frame} className="feed-x-video-frame" title="Reproductor de X"
    src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer" scrolling="no"
    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"

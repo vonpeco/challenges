@@ -96,6 +96,7 @@ test("X posts use the direct dark player without an intermediate video", async (
     const frameBounds = (await player.boundingBox())!;
     const viewportBounds = (await viewport.boundingBox())!;
     expect(frameBounds.width).toBeCloseTo(viewportBounds.width, 0);
+    expect(viewportBounds.width).toBeLessThanOrEqual(468);
     expect(frameBounds.height).toBeCloseTo(viewportBounds.height, 0);
     expect(viewportBounds.x + viewportBounds.width).toBeLessThanOrEqual(width);
   }
