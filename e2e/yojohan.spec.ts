@@ -100,7 +100,7 @@ test("public profile details sit below avatar and above navigation",async({page}
  const avatar=page.locator(".public-profile-card"),details=page.locator(".public-profile-details"),nav=page.getByRole("navigation",{name:"Secciones"});
  await expect(details).toBeVisible();
  await expect(details.locator("dt")).toHaveText(["Gender","Birthday","Location","Joined"]);
- await expect(details.locator("dd")).toHaveText(["Female","Nov 02","Bs.As. Argentina","Sep 29, 2014"]);
+ await expect(details.locator("dd")).toHaveText(["Female","Nov 02","Argentina","Sep 29, 2014"]);
  const a=(await avatar.boundingBox())!,d=(await details.boundingBox())!,n=(await nav.boundingBox())!;
  expect(a.y+a.height).toBeLessThanOrEqual(d.y);
  expect(d.y+d.height).toBeLessThanOrEqual(n.y);
