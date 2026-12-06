@@ -20,7 +20,7 @@ test.describe("Android navigation", () => {
 
     const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule", "Seasonal Planner", "Stacks"];
     await expect(navigation.getByRole("button")).toHaveCount(5);
-    const primary=["Anime Feed","Challenges","Schedule","Stacks"];
+    const primary=["Anime Feed","Challenges","Schedule","Ask Peco"];
     const more=navigation.getByRole("button",{name:"More",exact:true});
     for (const section of sections) {
       const secondary=!primary.includes(section);
