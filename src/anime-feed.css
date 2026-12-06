@@ -145,3 +145,8 @@ fieldset.feed-composer-content{border:0;padding:0;margin:0}
 .feed-timeline .feed-byline time::before{content:"· ";}
 .feed-x-source{color:#8b98a5}
 .feed-x-video-viewport{width:100%;border-radius:8px;background:#000}
+
+.feed-timeline .feed-byline .feed-pinned{margin:0;gap:3px;white-space:nowrap;font-size:11px}
+.feed-timeline .feed-byline .feed-pinned svg{width:12px;height:12px}
+.feed-journal .feed-youtube-preview,.feed-journal .feed-youtube iframe{max-height:none}
+.feed-journal .feed-youtube-preview img{object-fit:cover}
