@@ -284,7 +284,7 @@
 .public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font:600 24px/1.2 var(--yo-heading);letter-spacing:-.45px;margin:0 0 5px}
 .public-section-heading p,.public-shell .feed-journal-heading p,.public-shell .schedule-header p{font:400 13px/1.45 var(--yo-body);color:var(--yo-muted);margin:0}
 .public-section-heading>svg{color:var(--yo-violet-light);flex-shrink:0}
-.public-shell .public-challenge-heading h2,.public-shell .public-category-heading h3,.public-shell .public-stat strong,.public-shell .public-year,.public-shell .ask-public>h3,.public-shell .ask-retro-body h4,.public-shell .mal-banner-formats b,.public-shell .mal-profile-name>strong{font-family:var(--yo-heading);font-weight:600}
+.public-shell .public-challenge-heading h2,.public-shell .public-category-heading h3,.public-shell .public-stat strong,.public-shell .public-year,.public-shell .ask-public>h3,.public-shell .mal-banner-formats b,.public-shell .mal-profile-name>strong{font-family:var(--yo-heading);font-weight:600}
 .public-shell .public-challenge-heading h2{font-size:23px}.public-shell .public-category-heading h3{font-size:16px}.public-shell .public-stat strong{font-size:25px}.public-shell .public-stat-label{font-size:10px}
 .public-shell .public-stats{border:1px solid var(--yo-border);border-radius:var(--yo-radius);background:var(--yo-surface);overflow:hidden}
 .public-shell .public-stat,.public-shell .public-stat-featured{border-right-color:var(--yo-border);background:transparent}
@@ -301,21 +301,15 @@
 .public-shell .schedule-navigation{background:var(--yo-control);border-radius:var(--yo-radius)}
 .public-shell .schedule-header h2{color:var(--pub-text)}
 .public-shell .ask-public>h3{font-size:17px;line-height:1.4}
-.public-shell .ask-public .ask-retro{border-radius:var(--yo-radius)}
-.public-shell .ask-compose .ask-retro-body>p{font-size:13px}
 .public-shell .ask-compose textarea{font-size:15px;border-radius:8px}
 .public-shell .ask-compose-send{font-size:14px;min-height:36px;border-radius:8px}
-.public-shell .ask-retro-answer{font-size:15px}
-.public-shell .ask-retro-body h4{font-size:18px}
 .public-shell .public-section-content :is(button,input,select,a,textarea,summary):focus-visible{outline:2px solid var(--yo-violet-light);outline-offset:2px}
-@media(max-width:620px){.public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font-size:22px}.public-shell .public-stat strong{font-size:21px}.public-shell .public-stat-label{font-size:9px}.public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-size:12px}.public-shell .schedule-range strong{font-size:12px}.public-shell .schedule-range small{font-size:11px}.public-shell .schedule-panel .schedule-day-picker button{font-size:11px}.public-shell .ask-retro-answer{font-size:14px}}
+@media(max-width:620px){.public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font-size:22px}.public-shell .public-stat strong{font-size:21px}.public-shell .public-stat-label{font-size:9px}.public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-size:12px}.public-shell .schedule-range strong{font-size:12px}.public-shell .schedule-range small{font-size:11px}.public-shell .schedule-panel .schedule-day-picker button{font-size:11px}}
 
 /* All public sections begin at the same content rail; their internal widths remain distinct. */
 html:has(.public-layout){scrollbar-gutter:stable both-edges}
 .public-shell .public-section-content>.feed-timeline.feed-journal,
 .public-shell .public-section-content>.feed-shell{margin:0;width:100%}
-.public-shell .public-section-content>.feed-shell.ask-public{max-width:440px}
-.public-shell .public-section-content .ask-public .ask-retro{margin-inline:0}
 .public-shell .public-section-content>.schedule-panel{margin:0}
 .public-shell .public-section-heading{padding-inline:0}
 @media(min-width:901px){
