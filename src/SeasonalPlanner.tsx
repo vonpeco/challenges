@@ -1,6 +1,8 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {CalendarRange,Download,Upload} from "lucide-react";
 import "./seasonal-planner.css";
+import {parseSyncCode} from "./cloudSync.js";
+import {syncPlanner} from "./plannerSync.js";
 
 const SEASONS=["winter","spring","summer","fall"] as const;
 type Season=typeof SEASONS[number];
@@ -26,21 +28,34 @@ function decode(raw:unknown):SavedMap{
  }
  return result;
 }
-function initial():SavedMap{try{return decode(JSON.parse(localStorage.getItem(KEY)||"{}"))}catch{return {}}}
+type LocalState={selections:SavedMap;baseline:SavedMap;version:number};
+function readState(key:string):LocalState{
+ const raw=localStorage.getItem(key);
+ if(!raw)return {selections:{},baseline:{},version:0};
+ const value=JSON.parse(raw);
+ if(key===KEY)return {selections:decode(value),baseline:{},version:0};
+ if(!Number.isSafeInteger(value.version)||value.version<0)throw Error("Invalid planner version");
+ return {selections:decode(value.selections),baseline:decode(value.baseline),version:value.version};
+}
+function readChoices(key:string){try{return readState(key).selections}catch{return {}}}
 function mapAnime(a:any):Anime{return {id:a.mal_id,title:str(a.title)||"Anime "+a.mal_id,cover:safeCover(a.images?.jpg?.large_image_url||a.images?.jpg?.image_url),type:str(a.type),episodes:Number.isInteger(a.episodes)&&a.episodes>0?a.episodes:null,studios:Array.isArray(a.studios)?a.studios.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):"",source:str(a.source),synopsis:str(a.synopsis,3000),date:str(a.aired?.string),genres:Array.isArray(a.genres)?a.genres.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):""}}
-export default function SeasonalPlanner(){
+export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{privateMode?:boolean;syncCode?:string;api?:string}={}){
+ const key=privateMode?KEY+":private:"+(parseSyncCode(syncCode)?.id??"local"):KEY;
+ const ready=privateMode&&!!parseSyncCode(syncCode)&&!!api;
+ const [syncBusy,setSyncBusy]=useState(false),[syncStatus,setSyncStatus]=useState(""),[conflict,setConflict]=useState(false);
+ const syncing=useRef(false),lastAttempt=useRef<string|null>(null);
  const [initialSeason]=useState(nextSeason);
  const [year,setYear]=useState(initialSeason.year),[season,setSeason]=useState<Season>(initialSeason.season);
- const [saved,setSaved]=useState<SavedMap>(initial);
+ const [saved,setSaved]=useState<SavedMap>(()=>readChoices(key));
  const [catalog,setCatalog]=useState<Anime[]>([]),[page,setPage]=useState(1),[next,setNext]=useState(false);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [retry,setRetry]=useState(0),[view,setView]=useState<"all"|"selected">("all"),[filter,setFilter]=useState<"all"|Choice>("all");
  const [query,setQuery]=useState("");
  const prefix=year+"-"+season+"-";
  useEffect(()=>{
-  const listener=(e:StorageEvent)=>{if(e.key===KEY)setSaved(initial())};
+  const listener=(e:StorageEvent)=>{if(e.key===key)setSaved(readChoices(key))};
   window.addEventListener("storage",listener);return()=>window.removeEventListener("storage",listener)
- },[]);
+ },[key]);
  useEffect(()=>{
   if(view!=="all")return;
   const ac=new AbortController();setLoading(true);setError("");setCatalog([]);setNext(false);
@@ -53,11 +68,38 @@ export default function SeasonalPlanner(){
   finally{if(!ac.signal.aborted)setLoading(false)}
   }void load();return()=>ac.abort();
  },[year,season,page,retry,view]);
- function persist(value:SavedMap){try{localStorage.setItem(KEY,JSON.stringify(value));setSaved(value);setNotice("");return true}catch{setNotice("Could not save changes in this browser.");return false}}
- function change(a:Anime,value:string){const updated={...initial()},key=prefix+a.id;if(validChoice(value))updated[key]={anime:a,choice:value,year,season};else delete updated[key];persist(updated)}
+ function persist(value:SavedMap){try{
+  if(syncing.current)return false;
+  const current=readState(key);
+  localStorage.setItem(key,JSON.stringify(privateMode?{...current,selections:value}:value));
+  setSaved(value);setNotice("");return true
+ }catch{setNotice("Could not save changes. Existing planner data was not replaced.");return false}}
+ async function sync(prefer?:"local"|"remote"){
+  if(!ready||syncing.current)return;
+  syncing.current=true;setSyncBusy(true);setSyncStatus("Syncing encrypted selections…");setConflict(false);
+  try{
+   const raw=localStorage.getItem(key),local=readState(key);
+   const result=await syncPlanner({api,code:syncCode,local,decode,prefer});
+   if(result.conflicts.length){setConflict(true);setSyncStatus("Conflicting choices on "+result.conflicts.length+" title(s). Choose which device to prefer for those titles only.");return}
+   if(localStorage.getItem(key)!==raw)throw Error("Selections changed during sync. Please retry.");
+   const updated={selections:result.selections,baseline:result.selections,version:result.version};
+   localStorage.setItem(key,JSON.stringify(updated));
+   lastAttempt.current=JSON.stringify(updated.selections);
+   setSaved(updated.selections);setSyncStatus("Encrypted choices synced · version "+result.version);
+  }catch(e){setSyncStatus(e instanceof Error?e.message:"Sync failed. Local choices preserved.")}
+  finally{syncing.current=false;setSyncBusy(false)}
+ }
+ useEffect(()=>{
+  if(!ready)return;
+  const fingerprint=JSON.stringify(saved);
+  if(lastAttempt.current===fingerprint)return;
+  const timer=window.setTimeout(()=>{lastAttempt.current=fingerprint;void sync()},700);
+  return()=>window.clearTimeout(timer)
+ },[saved,ready]);
+ function change(a:Anime,value:string){try{const updated={...readState(key).selections},id=prefix+a.id;if(validChoice(value))updated[id]={anime:a,choice:value,year,season};else delete updated[id];persist(updated)}catch{setNotice("Stored choices could not be read. No changes saved.")}}
  function selectSeason(y:number,s:Season){setYear(y);setSeason(s);setPage(1);setQuery("");setFilter("all")}
  function backup(){const blob=new Blob([JSON.stringify({version:1,selections:saved},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="yojohan-seasonal-planner.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- async function restore(file?:File){if(!file)return;try{if(file.size>5_000_000)throw Error();const data=JSON.parse(await file.text());if(data.version!==1)throw Error();const incoming=decode(data.selections);if(persist({...initial(),...incoming}))setNotice("Selections imported. Other saved selections were preserved.")}catch{setNotice("Invalid planner backup. No selections changed.")}}
+ async function restore(file?:File){if(!file)return;try{if(file.size>5_000_000)throw Error();const data=JSON.parse(await file.text());if(data.version!==1)throw Error();const incoming=decode(data.selections);if(persist({...readState(key).selections,...incoming}))setNotice("Selections imported. Other saved selections were preserved.")}catch{setNotice("Invalid planner backup. No selections changed.")}}
  const selected=Object.entries(saved).filter(([k])=>k.startsWith(prefix)).map(([,v])=>v);
  const list=(view==="selected"?selected.map(v=>v.anime):catalog).filter(a=>(!query||[a.title,a.studios,a.genres].join(" ").toLowerCase().includes(query.toLowerCase()))&&(filter==="all"||saved[prefix+a.id]?.choice===filter));
  return <section className="seasonal-planner">
@@ -71,13 +113,14 @@ export default function SeasonalPlanner(){
  <div className="seasonal-controls"><button type="button" aria-pressed={view==="all"} onClick={()=>{setView("all");setFilter("all")}}>Browse</button><button type="button" aria-pressed={view==="selected"} onClick={()=>{setView("selected");setFilter("all")}}>My selection ({selected.length})</button>
  <select aria-label="Filter selection" value={filter} onChange={e=>setFilter(e.target.value as "all"|Choice)}><option value="all">All statuses</option>{Object.entries(choices).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
  <input aria-label="Search visible anime" placeholder="Search visible titles" value={query} onChange={e=>setQuery(e.target.value)}/></div>
- <p className="seasonal-note">Your choices are stored only in this browser, separate from your MAL account. They are not published or synced with other devices. Catalog via <a href="https://jikan.moe/" target="_blank" rel="noopener noreferrer">Jikan</a>.</p>
- <div className="seasonal-controls"><button type="button" onClick={backup}><Download size={15}/> Export choices</button><label className="seasonal-import"><Upload size={15}/> Import choices<input aria-label="Import planner backup" type="file" accept="application/json,.json" onChange={e=>{void restore(e.target.files?.[0]);e.target.value=""}}/></label></div>
+ <p className="seasonal-note">{privateMode?(ready?"Private selections sync in an independent encrypted record using your existing workspace code. Never published or sent to MAL.":"Private selections stored locally. Configure your workspace sync code in Settings to enable encrypted sync."):"Visitor selections are local to this browser only. To sync your own selections, open the private planner."} Catalog via <a href="https://jikan.moe/" target="_blank" rel="noopener noreferrer">Jikan</a>.</p>
+ {privateMode&&<div className="seasonal-controls"><button type="button" disabled={!ready||syncBusy} onClick={()=>void sync()}>Sync choices</button>{syncStatus&&<span role="status" className="seasonal-note">{syncStatus}</span>}{conflict&&<><button type="button" disabled={syncBusy} onClick={()=>void sync("local")}>Prefer this device for conflicts</button><button type="button" disabled={syncBusy} onClick={()=>void sync("remote")}>Prefer cloud for conflicts</button></>}</div>}
+ <div className="seasonal-controls"><button type="button" onClick={backup}><Download size={15}/> Export choices</button><label className="seasonal-import"><Upload size={15}/> Import choices<input aria-label="Import planner backup" type="file" disabled={syncBusy} accept="application/json,.json" onChange={e=>{void restore(e.target.files?.[0]);e.target.value=""}}/></label></div>
  {notice&&<p role="status" className="seasonal-note">{notice}</p>}
  {view==="all"&&loading?<p role="status">Loading season…</p>:view==="all"&&error?<div role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></div>:<>
  <div className="seasonal-list">{list.map(a=><article key={a.id} className="seasonal-card"><div className="seasonal-cover">{a.cover?<img src={a.cover} alt="" loading="lazy"/>:null}</div><div className="seasonal-info"><a className="seasonal-title" href={"https://myanimelist.net/anime/"+a.id} target="_blank" rel="noopener noreferrer">{a.title}</a>
  <p>{[a.type,a.episodes?a.episodes+" episodes":"Episodes TBA",a.studios].filter(Boolean).join(" · ")}</p>{a.genres&&<p>{a.genres}</p>}{a.source&&<p>Source: {a.source}</p>}{a.date&&a.date!=="Not available"&&<p>{a.date}</p>}
- <select aria-label={"Selection for "+a.title} value={saved[prefix+a.id]?.choice||""} onChange={e=>change(a,e.target.value)}><option value="">Not selected</option>{Object.entries(choices).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select>
+ <select disabled={syncBusy} aria-label={"Selection for "+a.title} value={saved[prefix+a.id]?.choice||""} onChange={e=>change(a,e.target.value)}><option value="">Not selected</option>{Object.entries(choices).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select>
  {a.synopsis&&<details><summary>Synopsis</summary><p>{a.synopsis}</p></details>}</div></article>)}</div>
  {!list.length&&<p className="seasonal-note">No titles in this view.</p>}
  {view==="all"&&<div className="seasonal-pagination"><button type="button" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page}</span><button type="button" disabled={!next} onClick={()=>setPage(p=>p+1)}>Next</button></div>}

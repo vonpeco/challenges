@@ -27,3 +27,5 @@
 .seasonal-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
 .seasonal-pagination button:disabled{opacity:.45;cursor:default}
 @media(max-width:600px){.seasonal-card{grid-template-columns:78px minmax(0,1fr);gap:9px}.seasonal-title{font-size:14px}}
+
+.seasonal-planner{--yo-heading:inherit;--yo-muted:#b3aabd;--yo-violet:#a575d9;--yo-violet-light:#c8a6f5;--yo-control:#191720;--yo-border:#332c40}
