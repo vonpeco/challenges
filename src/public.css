@@ -311,3 +311,20 @@
 .public-shell .ask-retro-body h4{font-size:18px}
 .public-shell .public-section-content :is(button,input,select,a,textarea,summary):focus-visible{outline:2px solid var(--yo-violet-light);outline-offset:2px}
 @media(max-width:620px){.public-section-heading h2,.public-shell .feed-journal-heading h2,.public-shell .schedule-header h2,.public-shell .ask-compose h2{font-size:22px}.public-shell .public-stat strong{font-size:21px}.public-shell .public-stat-label{font-size:9px}.public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-size:12px}.public-shell .schedule-range strong{font-size:12px}.public-shell .schedule-range small{font-size:11px}.public-shell .schedule-panel .schedule-day-picker button{font-size:11px}.public-shell .ask-retro-answer{font-size:14px}}
+
+/* All public sections begin at the same content rail; their internal widths remain distinct. */
+html:has(.public-layout){scrollbar-gutter:stable both-edges}
+.public-shell .public-section-content>.feed-timeline.feed-journal,
+.public-shell .public-section-content>.feed-shell{margin:0;width:100%}
+.public-shell .public-section-content>.feed-shell.ask-public{max-width:440px}
+.public-shell .public-section-content .ask-public .ask-retro{margin-inline:0}
+.public-shell .public-section-content>.schedule-panel{margin:0}
+.public-shell .public-section-heading{padding-inline:0}
+@media(min-width:901px){
+ .public-shell .public-section-content>.feed-timeline.feed-journal{max-width:600px;margin-inline:0}
+}
+@media(max-width:900px){
+ .public-shell .public-section-content>.feed-timeline.feed-journal,
+ .public-shell .public-section-content>.feed-shell{margin-inline:auto}
+ html:has(.public-layout){scrollbar-gutter:auto}
+}
