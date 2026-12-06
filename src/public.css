@@ -270,14 +270,13 @@
 .public-shell .feed-journal-heading p{font-size:13px}
 .public-shell .feed-journal .feed-notice,.public-shell .feed-journal .feed-byline small,.public-shell .feed-journal .feed-pinned,.public-shell .feed-journal .feed-anime-context span,.public-shell .feed-journal .feed-youtube-source{font-size:12px}
 .public-shell .feed-journal .feed-search-wrap input,.public-shell .feed-journal .feed-picker select,.public-shell .feed-journal .feed-picker .feed-chip,.public-shell .feed-journal .feed-anime-context{font-size:14px}
-.public-shell .feed-journal .feed-text{font-size:16px}
 .public-shell .feed-journal .feed-public-actions :is(.feed-like,.feed-action){font-size:14px}
 .public-shell .public-criterion-number{font-size:12px}
 .public-shell .public-anime-title{font-size:12px}
 .public-shell .public-status,.public-shell .public-unassigned{font-size:10px}
 .public-shell .public-category-heading h3{font-size:16px}
 .public-shell .public-footer{font-size:10px}
-@media(max-width:600px){.public-shell .feed-journal .feed-text{font-size:15px}.public-shell .public-criterion-number,.public-shell .public-anime-title{font-size:11px}.public-shell .public-section-nav button{font-size:12px}}
+@media(max-width:600px){.public-shell .public-criterion-number,.public-shell .public-anime-title{font-size:11px}.public-shell .public-section-nav button{font-size:12px}}
 
 /* Shared public visual language; keep each section's layout and character. */
 .public-shell{--yo-heading:"Space Grotesk","DM Sans",sans-serif;--yo-body:"DM Sans",sans-serif;--yo-surface:none;--yo-control:#211e2b;--yo-border:#332c40;--yo-muted:#aaa4b7;--yo-violet:#a575d9;--yo-violet-light:#c8a6f5;--yo-radius:6px;font-family:var(--yo-body)}
@@ -294,7 +293,6 @@
 .public-shell .public-challenge-tabs button,.public-shell .public-filters button{font-family:var(--yo-body);font-size:13px;min-height:38px}
 .public-shell .public-challenge-tabs button.active,.public-shell .public-filters button.active{color:var(--yo-violet-light);border-bottom-color:var(--yo-violet);background:transparent}
 .public-shell .feed-journal{--journal-border:var(--yo-border);--journal-surface:var(--yo-surface);--journal-control:var(--yo-control);--journal-accent:var(--yo-violet-light)}
-.public-shell .feed-journal .feed-post{border-radius:var(--yo-radius)}
 .public-shell .schedule-panel{--sch-border:var(--yo-border);--sch-surface:var(--yo-control);--sch-accent:var(--yo-violet-light);--sch-muted:var(--yo-muted);background:var(--yo-surface);border-color:var(--yo-border);border-radius:var(--yo-radius)}
 .public-shell .schedule-panel button,.public-shell .schedule-panel select,.public-shell .schedule-panel input:not([type=checkbox]){font-size:13px}
 .public-shell .schedule-range strong{font-family:var(--yo-heading);font-size:15px}
