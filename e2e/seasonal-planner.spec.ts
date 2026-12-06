@@ -5,32 +5,51 @@ test("Seasonal planner uses public catalog and independent browser selections",a
  const listRequests:string[]=[];page.on("request",r=>{if(r.url().includes("/api/animelist")||r.url().includes("/users/"))listRequests.push(r.url())});
  await page.goto("/share/vonpeco-challenges");
  const nav=page.getByRole("navigation",{name:"Secciones"});
- await nav.getByRole("button",{name:"Seasonal",exact:true}).click();
+ await nav.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
  const choice=page.getByRole("combobox",{name:"Selection for Next anime"});
  await expect(page.getByText("2027-01",{exact:true})).toBeVisible();
  await choice.selectOption("considering");
  await page.getByRole("button",{name:"My selection (1)"}).click();
  await expect(choice).toHaveValue("considering");
- await page.reload();await nav.getByRole("button",{name:"Seasonal",exact:true}).click();
+ await page.reload();await nav.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
  await expect(choice).toHaveValue("considering");
  expect(listRequests).toEqual([]);
  await page.setViewportSize({width:390,height:844});
- await expect(nav.getByRole("button",{name:"Seasonal",exact:true})).toBeVisible();
+ await expect(nav.getByRole("button",{name:"Seasonal Planner",exact:true})).toBeVisible();
  await expect(choice).toBeVisible();
 });
 
-test("compact season catalog is loaded once and searched across local pages",async({page})=>{
+test("compact season catalog is grouped and searched without extra requests",async({page})=>{
  let requests=0;
  await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
  await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>{requests++;expect(new URL(r.request().url()).search).toBe("");return r.fulfill({json:{data:Array.from({length:30},(_,i)=>({malId:i+1,title:"Season title "+(i+1),type:"TV",episodes:null,startDate:"20270100"})),meta:{stale:true}}})});
  await page.goto("/share/vonpeco-challenges");
- await page.getByRole("button",{name:"Seasonal",exact:true}).click();
- await expect(page.locator(".seasonal-card")).toHaveCount(25);
- await page.getByRole("button",{name:"Next",exact:true}).click();
- await expect(page.locator(".seasonal-card")).toHaveCount(5);
+ await page.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
+ await expect(page.locator(".seasonal-card")).toHaveCount(30);
  await page.getByRole("textbox",{name:"Search visible anime"}).fill("Season title 30");
  await expect(page.locator(".seasonal-card")).toHaveCount(1);
  await expect(page.getByRole("link",{name:"Season title 30"})).toBeVisible();
  await expect(page.getByText("Showing cached catalog data; the provider could not refresh it.")).toBeVisible();
  expect(requests).toBe(1);
+});
+
+test("groups TV, ONA, movies and confirmed leftovers in both layouts",async({page})=>{
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>r.fulfill({json:{data:[{malId:1,title:"TV premiere",type:"TV",continuing:false},{malId:2,title:"Online premiere",type:"ONA"},{malId:3,title:"Movie premiere",type:"Movie"},{malId:4,title:"Continuing TV",type:"TV",continuing:true}],meta:{}}}));
+ await page.goto("/share/vonpeco-challenges");
+ await page.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
+ await expect(page.getByRole("region",{name:"Leftovers",exact:true})).toContainText("Continuing TV");
+ await expect(page.getByRole("region",{name:"TV",exact:true})).not.toContainText("Continuing TV");
+ await page.getByRole("combobox",{name:"Selection for TV premiere"}).selectOption("considering");
+ await page.getByRole("button",{name:"Grid",exact:true}).click();
+ await expect(page.locator(".seasonal-grid .seasonal-card")).toHaveCount(4);
+ await expect(page.getByRole("combobox",{name:"Selection for TV premiere"})).toHaveValue("considering");
+ await page.getByRole("button",{name:"Movie (1)",exact:true}).click();
+ await expect(page.locator(".seasonal-card")).toHaveCount(1);
+ await page.getByRole("button",{name:"All (4)",exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.reload();await page.getByRole("button",{name:"Seasonal Planner",exact:true}).click();
+ await expect(page.locator(".seasonal-grid .seasonal-card")).toHaveCount(4);
+ await expect(page.getByRole("combobox",{name:"Selection for TV premiere"})).toHaveValue("considering");
 });
