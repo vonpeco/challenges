@@ -64,7 +64,10 @@ test("rich cards keep fixed height with long text and expose full detail",async(
  const cards=page.locator(".seasonal-card");await expect(cards).toHaveCount(2);
  await cards.first().scrollIntoViewIfNeeded();
  await expect(cards.first()).toContainText("Studio Example");await expect(cards.first()).toContainText("Manga");await expect(cards.first()).toContainText("Music");await expect(cards.first()).toContainText("January 8, 2027");
- expect(await cards.evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height))).toEqual([260,260]);
+ await page.setViewportSize({width:1280,height:900});
+ await page.locator(".seasonal-planner").evaluate(el=>{(el as HTMLElement).style.maxWidth="663px"});
+ const desktopGeometry=await cards.evaluateAll(els=>els.map(e=>{const b=e.getBoundingClientRect();const footer=e.querySelector(".seasonal-card-footer")!.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height,footerFits:footer.bottom<=b.bottom&&footer.right<=b.right}}));
+ expect(desktopGeometry[0].y).toBe(desktopGeometry[1].y);expect(desktopGeometry[0].x).toBeLessThan(desktopGeometry[1].x);expect(desktopGeometry[0].w).toBeCloseTo(desktopGeometry[1].w,1);expect(desktopGeometry.every(b=>b.h===260&&b.w<=332&&b.footerFits)).toBe(true);
  await cards.first().getByRole("button",{name:"Details",exact:true}).click();await expect(page.getByRole("dialog",{name:"Details for Short"})).toContainText("Full synopsis example.");
  await page.getByRole("button",{name:"Close",exact:true}).click();
  await page.setViewportSize({width:390,height:844});
