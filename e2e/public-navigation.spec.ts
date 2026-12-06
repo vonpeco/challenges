@@ -97,4 +97,5 @@ test("a failed inline X video switches to the embedded X player", async ({page})
   await page.goto("/share/vonpeco-challenges");
   await page.getByRole("button", {name:"View video on X"}).click();
   await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", new RegExp("id=" + id));
+  await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
 });
