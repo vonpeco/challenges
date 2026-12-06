@@ -317,3 +317,11 @@
 @media(max-width:720px){.sidebar nav{z-index:21}.shell .quick-access{bottom:calc(166px + env(safe-area-inset-bottom))} .shell main{padding-bottom:calc(220px + env(safe-area-inset-bottom))}}
 
 .sidebar .nav .nav-label{overflow-wrap:normal;white-space:normal;line-height:1.2}
+
+/* Matching icon style in the private menu; mobile tap targets unchanged. */
+.sidebar .nav svg{stroke-width:1.45}
+@media(min-width:721px){
+ .sidebar .nav{border:1px solid transparent;gap:11px;padding:10px 11px}
+ .sidebar .nav svg{width:25px;height:25px}
+ .sidebar .nav.active{border-color:var(--accent);box-shadow:none}
+}
