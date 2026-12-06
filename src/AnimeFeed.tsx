@@ -59,10 +59,64 @@ function Media({post,api,syncCode,slug}:{post:FeedPost;api?:string;syncCode?:str
  if(id)return <YouTubePreview key={id} id={id}/>;
  return m.kind==="video"?<><video className="feed-media" src={m.url} controls preload="none" playsInline/><a className="feed-anime" href={m.url} target="_blank" rel="noopener noreferrer">Abrir video ↗</a></>:<img className="feed-media" src={m.url} alt="Imagen adjunta" loading="lazy" referrerPolicy="no-referrer"/>;
 }
+function splitXPost(text: string) {
+ const links = /https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/(?:[a-z0-9_]{1,15}|i\/web)\/status\/(\d{1,20})(?:\/(?:photo|video)\/\d+)?(?:\?[^\s<>"'()[\]]*)?(?=$|[\s.,!?;:)\]}>])/gi;
+ for (const match of text.matchAll(links)) {
+  const start = match.index;
+  const preceding = start > 0 ? text[start - 1] : "";
+  if (preceding && !/[\s([<{]/.test(preceding)) continue;
+  return {
+   id: match[1],
+   url: "https://x.com/i/web/status/" + match[1],
+   comment: (text.slice(0, start) + text.slice(start + match[0].length)).trim(),
+  };
+ }
+ return null;
+}
+
+function XPostEmbed({id,url}: {id:string;url:string}) {
+ const frame = useRef<HTMLIFrameElement>(null);
+ const [height,setHeight] = useState(0);
+ useEffect(()=>{
+  function resize(event: MessageEvent) {
+   if (event.source !== frame.current?.contentWindow || event.origin !== "null") return;
+   const nextHeight = event.data?.xPostHeight;
+   if (Number.isInteger(nextHeight) && nextHeight > 0 && nextHeight <= 5000) setHeight(nextHeight);
+  }
+  window.addEventListener("message",resize);
+  return ()=>window.removeEventListener("message",resize);
+ },[]);
+ // Keep the third-party widget in a separate, opaque origin.
+ const widgetDocument = `<!doctype html><html lang="es"><meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <style>body{margin:0}#post{display:flow-root}</style>
+ <div id="post"></div>
+ <script src="https://platform.twitter.com/widgets.js"></script>
+ <script>
+  const container = document.getElementById("post");
+  if (window.twttr) window.twttr.ready(function (twitter) {
+   twitter.widgets.createTweet("${id}", container, {theme:"dark",dnt:true,conversation:"none"}).then(function (widget) {
+    if (!widget) return;
+    const resize = function () { parent.postMessage({xPostHeight:Math.ceil(container.getBoundingClientRect().height)},"*"); };
+    new ResizeObserver(resize).observe(container);
+    resize();
+   }).catch(function () {});
+  });
+ </script></html>`;
+ return <div>
+  <iframe ref={frame} title="Publicación de X" srcDoc={widgetDocument} loading="lazy"
+   sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" tabIndex={height ? undefined : -1}
+   aria-hidden={height ? undefined : true} style={{display:"block",width:"100%",maxWidth:550,height:height||1,border:0}}/>
+  <a className="feed-anime" href={url} target="_blank" rel="noopener noreferrer">Ver post en X ↗</a>
+ </div>;
+}
+
 function PostContent({post,api,syncCode,slug}:{post:FeedPost;api?:string;syncCode?:string;slug?:string}) {
  const [revealed,setRevealed]=useState(false);
- const text=<p className="feed-text">{post.text}</p>;
- const media=<Media post={post} api={api} syncCode={syncCode} slug={slug}/>;
+ const xPost=splitXPost(post.text);
+ const comment=xPost?.comment??post.text;
+ const text=comment&&<p className="feed-text">{comment}</p>;
+ const media=<>{xPost&&<XPostEmbed key={xPost.id} id={xPost.id} url={xPost.url}/>}<Media post={post} api={api} syncCode={syncCode} slug={slug}/></>;
  return post.spoiler
   ? <details onToggle={e=>setRevealed(e.currentTarget.open)}><summary>Mostrar spoiler</summary>{text}{revealed&&media}</details>
   : <>{text}{media}</>;
