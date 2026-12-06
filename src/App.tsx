@@ -7,6 +7,7 @@ import { normalizeCandidateAnimeIds, validCandidateAnimeIds } from "./criteriaPa
 import {CommentInbox} from "./FeedComments";
 import AskInbox from "./AskInbox";
 import AnimeStatistics from "./AnimeStatistics";
+import PublicPage, { publicPageSlug, type Publication } from "./PublicPage";
 import AnimeFeed, { type FeedPost } from "./AnimeFeed";
 import { publicFeed } from "./animeFeed.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +54,33 @@ const cloudWorkerUrl = isPreviewHost || window.location.hostname === "localhost"
   ? "https://awc2027-sync-staging.madcapsoru.workers.dev"
   : "https://vonpeco-challenges-sync.madcapsoru.workers.dev";
 const storageKey = "awc2027-vonpeco-workspace-v1";
+export function hasLocalWorkspace() {
+  try {
+    return Boolean(parseSyncCode(JSON.parse(localStorage.getItem(storageKey) ?? "{}")?.syncCode ?? ""));
+  } catch {
+    return false;
+  }
+}
+
+async function requestPublicFeed(slug: string, syncCode: string, post?: FeedPost) {
+  const code = parseSyncCode(syncCode);
+  if (!code) throw new Error("Configurá la sincronización cifrada para publicar.");
+  const publicPost = post && publicFeed([post])[0];
+  if (post && !publicPost) throw new Error("Revisá los datos de la publicación.");
+  const updatedAt = new Date().toISOString();
+  const payload = { action: post ? "publish" : "verify", post: publicPost };
+  const authKey = await deriveWorkspaceAuthKey(code.secret);
+  const auth = await signWorkspaceUpdate(authKey, 0, {updatedAt, iv: "feed:" + slug, ciphertext: JSON.stringify(payload)});
+  const response = await fetch(cloudWorkerUrl + "/api/publication?id=" + encodeURIComponent(code.id), {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({slug, updatedAt, payload, auth}),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "No se pudo publicar en el feed.");
+  return result as {ok: true; publication?: Publication};
+}
+
 const criteriaDifficultyKey = storageKey+".90s-difficulty";
 function isRecord(value:unknown):value is Record<string,any>{return typeof value==="object"&&value!==null&&!Array.isArray(value);}
 function isEntry(value:unknown):boolean{return isRecord(value)&&isRecord(value.node)&&Number.isInteger(value.node.id)&&value.node.id>0&&typeof value.node.title==="string";}
@@ -94,7 +122,9 @@ function CriterionSettingsEditor({criterion,onChange}:CriterionSettingsProps){
     {criterion.validationMode!=="manual"&&<div className="criteria-setting-field"><label>Regla automática</label><RuleTreeEditor group={rule} onChange={automaticRule=>onChange({automaticRule})}/><small>Guardá el paquete y asigná uno o más anime para poder comprobar esta regla.</small></div>}
   </div>;
 }
-export default function App() {
+export default function App({publicView = false}: {publicView?: boolean}) {
+  const slug = publicView ? publicPageSlug() : "";
+  const [verifiedOwner,setVerifiedOwner] = useState("");
   const [active,setActive] = useState<Section>("Dashboard");
   const [profiles,setProfiles] = useState<CommandProfile[]>([{id:"general",name:"General",description:"Comandos compartidos"}]);
   const [activeProfileId,setActiveProfileId] = useState("general");
@@ -1098,6 +1128,37 @@ export default function App() {
       setNotice("Estructura oficial importada. Las misiones oficiales pueden editarse y restaurarse a su versión original.");
     } catch(error) { setNotice(error instanceof Error?error.message:"No se pudo importar el paquete oficial."); }
   }
+  useEffect(() => {
+    if (!publicView || !storageWritable || !syncCode || !isOnline) return;
+    let cancelled = false;
+    void requestPublicFeed(slug, syncCode).then(() => {
+      if (!cancelled) setVerifiedOwner(syncCode);
+    }).catch(() => {
+      if (!cancelled) setVerifiedOwner("");
+    });
+    return () => { cancelled = true; };
+  }, [publicView, storageWritable, syncCode, slug, isOnline]);
+
+  if (publicView) {
+    const composer = storageWritable && verifiedOwner && verifiedOwner === syncCode
+      ? (onPublished: (publication: Publication) => void) => <AnimeFeed
+          composerOnly
+          api={cloudWorkerUrl}
+          syncCode={syncCode}
+          posts={feedPosts}
+          onChange={updateFeed}
+          anime={Array.from(new Map([...entries,...externalEntries].flatMap(e=>e.node?[[e.node.id,{id:e.node.id,title:e.node.title}] as const]:[])).values())}
+          onPublish={async post => {
+            const {publication} = await requestPublicFeed(slug, syncCode, post);
+            if (!publication) throw new Error("No se pudo confirmar la publicación.");
+            setFeedPosts(current => [...current.filter(item => item.id !== post.id), post]);
+            onPublished(publication);
+          }}
+        />
+      : undefined;
+    return <PublicPage composer={composer} />;
+  }
+
   const animeById = (id:number) => [...entries,...externalEntries].find(e=>e.node?.id===id)?.node;
   const visibleCommands=commands.filter(command=>command.scope==="global"||command.profileId===activeProfileId);
   const favoriteCommands=visibleCommands.filter(command=>command.favorite);

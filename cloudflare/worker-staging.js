@@ -29,8 +29,57 @@ function json(data, status, origin) {
 }
 
 
+async function handlePublicFeedWrite(request, env, url, origin) {
+  const id = url.searchParams.get("id") || "";
+  let body;
+  try { body = await request.json(); } catch { return json({error:"El cuerpo no es JSON válido."}, 400, origin); }
+  const {slug, updatedAt, payload, auth} = body || {};
+  if (!/^[a-f0-9]{32}$/.test(id) || typeof slug !== "string" || !/^[a-z0-9-]{3,48}$/.test(slug) ||
+      typeof updatedAt !== "string" || !(Math.abs(Date.now() - Date.parse(updatedAt)) <= 300000) ||
+      !["verify", "publish"].includes(payload?.action)) {
+    return json({error:"La solicitud de publicación no es válida."}, 400, origin);
+  }
+  const serialized = JSON.stringify(payload);
+  if (serialized.length > 20000) return json({error:"La publicación supera el tamaño permitido."}, 413, origin);
+  const workspace = await env.AWC_DB.prepare("SELECT auth_key FROM awc_workspaces WHERE id = ?").bind(id).first();
+  if (!workspace || !safeEqual(auth, await signUpdate(workspace.auth_key, 0, updatedAt, "feed:" + slug, serialized))) {
+    return json({error:"La autorización de publicación no es válida."}, 403, origin);
+  }
+  const post = payload.post;
+  if (payload.action === "publish" && (
+    !post || typeof post.id !== "string" || !/^[a-f0-9-]{36}$/.test(post.id) ||
+    typeof post.text !== "string" || post.text.length > 4000 ||
+    typeof post.createdAt !== "string" || !Number.isFinite(Date.parse(post.createdAt)) ||
+    typeof post.spoiler !== "boolean" || post.visibility === "private" || post.draft === true ||
+    (post.media?.kind === "cloudinary" && !validMediaReference(post.media, id)) ||
+    (post.cloudGallery != null && (!Array.isArray(post.cloudGallery) || post.cloudGallery.length > 3 ||
+      !post.cloudGallery.every(image => image?.kind === "cloudinary" && validMediaReference(image, id))))
+  )) return json({error:"La publicación no es válida."}, 400, origin);
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const row = await env.AWC_DB.prepare(
+      "SELECT payload FROM awc_publications WHERE slug = ? AND workspace_id = ?"
+    ).bind(slug, id).first();
+    if (!row) return json({error:"Este espacio no es dueño del feed público."}, 403, origin);
+    if (payload.action === "verify") return json({ok:true}, 200, origin);
+    const publication = JSON.parse(row.payload);
+    const posts = publication.feedPosts ?? [];
+    if (posts.some(item => item.id === post.id)) return json({ok:true, publication}, 200, origin);
+    publication.feedPosts = [post, ...posts];
+    publication.updatedAt = new Date().toISOString();
+    const next = JSON.stringify(publication);
+    if (next.length > 500000) return json({error:"El feed público alcanzó el tamaño máximo."}, 413, origin);
+    const saved = await env.AWC_DB.prepare(
+      "UPDATE awc_publications SET payload = ?, updated_at = ? WHERE slug = ? AND workspace_id = ? AND payload = ? RETURNING slug"
+    ).bind(next, publication.updatedAt, slug, id, row.payload).first();
+    if (saved) return json({ok:true, publication}, 200, origin);
+  }
+  return json({error:"El feed cambió mientras se publicaba. Volvé a intentar."}, 409, origin);
+}
+
 async function handlePublication(request, env, url, origin) {
   if (!env.AWC_DB) return json({ error: "Falta configurar el binding D1 AWC_DB." }, 503, origin);
+  if (request.method === "POST") return handlePublicFeedWrite(request, env, url, origin);
   if (request.method === "GET") {
     const slug = url.searchParams.get("slug") || "";
     if (!/^[a-z0-9-]{3,48}$/.test(slug)) return json({ error: "Identificador público inválido." }, 400, origin);
