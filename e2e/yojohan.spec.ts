@@ -18,7 +18,7 @@ test.describe("Android navigation", () => {
     const quickBounds = (await quickAccess.boundingBox())!;
     expect(quickBounds.y + quickBounds.height).toBeLessThan(navBounds.y);
 
-    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule", "Seasonal Planner"];
+    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule", "Seasonal Planner", "Stacks"];
     await expect(navigation.getByRole("button")).toHaveCount(sections.length);
     for (const section of sections) {
       const button = navigation.getByRole("button", { name: section, exact: true });
@@ -79,9 +79,9 @@ test("public outline icons remain distinct, accessible and aligned",async({page}
  await page.goto("./share/vonpeco-challenges");
  const nav=page.getByRole("navigation",{name:"Secciones"});
  const buttons=nav.getByRole("button");
- await expect(buttons).toHaveCount(7);
+ await expect(buttons).toHaveCount(8);
  const icons=await buttons.locator("svg").evaluateAll(els=>els.map(el=>({markup:el.innerHTML,hidden:el.getAttribute("aria-hidden"),width:el.getBoundingClientRect().width})));
- expect(new Set(icons.map(x=>x.markup)).size).toBe(7);
+ expect(new Set(icons.map(x=>x.markup)).size).toBe(8);
  expect(icons.every(x=>x.hidden==="true"&&x.width===28)).toBe(true);
  const seasonal=nav.getByRole("button",{name:"Seasonal Planner",exact:true});
  await seasonal.click();await expect(seasonal).toHaveAttribute("aria-pressed","true");
@@ -110,3 +110,5 @@ test("public profile details sit below avatar and above navigation",async({page}
  await expect(nav).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
+
+ test("Stacks editor saves local drafts and adds MAL links",async({page})=>{await page.route("**/api/animelist?**",r=>r.fulfill({json:{data:[],paging:{}}}));await page.route("https://jikan.lucashdo.com/v1/anime/80",r=>r.fulfill({json:{data:{malId:80,title:"Mobile Suit Gundam",type:"TV"}}}));await page.goto("./");await page.getByRole("navigation",{name:"Navegación principal"}).getByRole("button",{name:"Stacks",exact:true}).click();await page.getByRole("button",{name:"+ New Stack",exact:true}).click();await page.locator(".stacks-panel label input").fill("Gundam guide");await page.getByRole("textbox",{name:"Buscar anime"}).fill("https://myanimelist.net/anime/80");await page.getByRole("button",{name:"Agregar anime",exact:true}).click();await page.getByRole("button",{name:"Mobile Suit Gundam",exact:true}).click();await page.getByRole("textbox",{name:"Nota Mobile Suit Gundam"}).fill("Start here");await page.reload();await page.getByRole("navigation",{name:"Navegación principal"}).getByRole("button",{name:"Stacks",exact:true}).click();await page.getByRole("button",{name:/Gundam guide/}).click();await expect(page.getByRole("textbox",{name:"Nota Mobile Suit Gundam"})).toHaveValue("Start here");});
