@@ -87,8 +87,8 @@
 /* Journal skin: public timeline only. Shared author layout also supports the editor. */
 .feed-post-author{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .feed-post-author .feed-byline{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-.feed-anime-context svg,.feed-search-wrap svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.feed-anime-context{display:flex;align-items:center;gap:8px}.feed-anime-context>div{min-width:0;overflow-wrap:anywhere}
+.feed-search-wrap svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.feed-anime-context{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;color:#e0d3f5;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .feed-timeline-filters{display:grid;gap:8px;margin-bottom:12px}
 .feed-search-wrap{position:relative}.feed-search-wrap>svg{position:absolute;top:50%;left:12px;transform:translateY(-50%);color:#a49bb1;pointer-events:none}.feed-search-wrap input{padding-left:38px}
 .feed-timeline.feed-journal{--journal-border:#332c40;--journal-surface:#191720;--journal-control:#211e2b;--journal-accent:#b69ae9;max-width:600px;width:100%;box-sizing:border-box;margin:20px auto 0;gap:14px;color:#f0edf5;color-scheme:dark}
@@ -100,14 +100,12 @@
 .feed-journal .feed-post{display:block;padding:18px;border:1px solid var(--journal-border);border-radius:14px;background:var(--journal-surface);margin:0;min-width:0;box-sizing:border-box}
 .feed-journal .feed-post-content{width:100%}.feed-journal .feed-pinned{color:var(--journal-accent);font-size:11px;margin:0 0 13px}
 .feed-journal .feed-post-author{gap:11px;margin:0 0 14px}.feed-journal .feed-avatar{width:42px;height:42px;flex:0 0 42px}.feed-journal .feed-byline strong{font-size:15px}.feed-journal .feed-byline small{font-size:11px}
-.feed-journal .feed-anime-context{background:#242030;border:1px solid rgba(182,154,233,.12);border-radius:9px;padding:10px 12px;margin:0 0 12px;color:#c8afff;font-size:13px;line-height:1.4}
-.feed-journal .feed-anime-context>div{display:flex;flex-direction:column;gap:2px}.feed-journal .feed-anime-context strong{font-weight:600}.feed-journal .feed-anime-context span{color:#b6a8c8;font-weight:400;font-size:11px}
 .feed-journal .feed-text{font-size:15px;line-height:1.6;margin:10px 0 12px}.feed-journal .feed-youtube{max-width:none;margin:12px 0}.feed-journal .feed-youtube-preview,.feed-journal .feed-youtube iframe{border-radius:10px;border-color:var(--journal-border);max-height:300px}
 .feed-journal .feed-youtube-preview img{object-fit:contain}.feed-journal .feed-youtube-play{width:46px;height:46px;background:#181421e6;border:1px solid #a78bfa66}.feed-journal .feed-youtube-play svg{width:24px;height:24px}
 .feed-journal .feed-public-actions{border-top:1px solid var(--journal-border);padding-top:9px;margin-top:14px;gap:14px;align-items:center}
 .feed-journal .feed-comment-actions{flex:1;justify-content:space-between;gap:10px}.feed-journal .feed-public-actions :is(.feed-like,.feed-action){min-height:36px;color:#b4a7c8;padding:6px 9px;border-radius:8px}.feed-journal .feed-public-actions .feed-like.liked{color:#c69bfa}
 .feed-journal :is(button,select):hover:not(:disabled){border-color:var(--journal-accent)}.feed-journal :is(button,input,select,a,summary):focus-visible{outline:2px solid var(--journal-accent);outline-offset:2px}
-@media(max-width:600px){.feed-timeline.feed-journal{margin-top:14px;gap:12px}.feed-journal .feed-post{padding:13px}.feed-journal .feed-public-actions :is(.feed-like,.feed-action){min-height:44px}.feed-journal .feed-public-actions,.feed-journal .feed-comment-actions{gap:7px}.feed-journal .feed-anime-context{padding:9px}.feed-journal .feed-text{font-size:14px}.feed-journal .feed-picker select{flex-basis:115px}.feed-journal .feed-youtube-preview,.feed-journal .feed-youtube iframe{max-height:none}}
+@media(max-width:600px){.feed-timeline.feed-journal{margin-top:14px;gap:12px}.feed-journal .feed-post{padding:13px}.feed-journal .feed-public-actions :is(.feed-like,.feed-action){min-height:44px}.feed-journal .feed-public-actions,.feed-journal .feed-comment-actions{gap:7px}.feed-journal .feed-text{font-size:14px}.feed-journal .feed-picker select{flex-basis:115px}.feed-journal .feed-youtube-preview,.feed-journal .feed-youtube iframe{max-height:none}}
 
 .feed-x-card {
   width: 100%;
