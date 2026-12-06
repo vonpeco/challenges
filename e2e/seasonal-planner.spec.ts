@@ -1,12 +1,13 @@
 import {test,expect} from "@playwright/test";
 test("Seasonal planner uses public catalog and independent browser selections",async({page})=>{
  await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
- await page.route("https://api.jikan.moe/v4/seasons/**",r=>r.fulfill({json:{data:[{mal_id:11,title:"Next anime",type:"TV",episodes:12,studios:[{name:"Studio"}]}],pagination:{has_next_page:false}}}));
+ await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>r.fulfill({json:{data:[{malId:11,title:"Next anime",type:"TV",episodes:12,imageUrl:"https://cdn.myanimelist.net/images/anime/1/1.jpg",startDate:"20270100",members:100,continuing:false}],meta:{stale:false}}}));
  const listRequests:string[]=[];page.on("request",r=>{if(r.url().includes("/api/animelist")||r.url().includes("/users/"))listRequests.push(r.url())});
  await page.goto("/share/vonpeco-challenges");
  const nav=page.getByRole("navigation",{name:"Secciones"});
  await nav.getByRole("button",{name:"Seasonal",exact:true}).click();
  const choice=page.getByRole("combobox",{name:"Selection for Next anime"});
+ await expect(page.getByText("2027-01",{exact:true})).toBeVisible();
  await choice.selectOption("considering");
  await page.getByRole("button",{name:"My selection (1)"}).click();
  await expect(choice).toHaveValue("considering");
@@ -16,4 +17,20 @@ test("Seasonal planner uses public catalog and independent browser selections",a
  await page.setViewportSize({width:390,height:844});
  await expect(nav.getByRole("button",{name:"Seasonal",exact:true})).toBeVisible();
  await expect(choice).toBeVisible();
+});
+
+test("compact season catalog is loaded once and searched across local pages",async({page})=>{
+ let requests=0;
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>{requests++;expect(new URL(r.request().url()).search).toBe("");return r.fulfill({json:{data:Array.from({length:30},(_,i)=>({malId:i+1,title:"Season title "+(i+1),type:"TV",episodes:null,startDate:"20270100"})),meta:{stale:true}}})});
+ await page.goto("/share/vonpeco-challenges");
+ await page.getByRole("button",{name:"Seasonal",exact:true}).click();
+ await expect(page.locator(".seasonal-card")).toHaveCount(25);
+ await page.getByRole("button",{name:"Next",exact:true}).click();
+ await expect(page.locator(".seasonal-card")).toHaveCount(5);
+ await page.getByRole("textbox",{name:"Search visible anime"}).fill("Season title 30");
+ await expect(page.locator(".seasonal-card")).toHaveCount(1);
+ await expect(page.getByRole("link",{name:"Season title 30"})).toBeVisible();
+ await expect(page.getByText("Showing cached catalog data; the provider could not refresh it.")).toBeVisible();
+ expect(requests).toBe(1);
 });
