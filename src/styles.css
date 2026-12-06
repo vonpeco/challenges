@@ -315,3 +315,5 @@
 
 /* Nine sections: reserve three mobile navigation rows. */
 @media(max-width:720px){.sidebar nav{z-index:21}.shell .quick-access{bottom:calc(166px + env(safe-area-inset-bottom))} .shell main{padding-bottom:calc(220px + env(safe-area-inset-bottom))}}
+
+.sidebar .nav .nav-label{overflow-wrap:normal;white-space:normal;line-height:1.2}

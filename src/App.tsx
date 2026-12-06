@@ -1112,13 +1112,13 @@ export default function App() {
         {sections.map(({ name, Icon }) => (
           <button key={name} type="button" className={active === name ? "nav active" : "nav"} aria-current={active === name ? "page" : undefined} onClick={() => setActive(name)}>
             <Icon size={20} aria-hidden="true" focusable="false" />
-            <span className="nav-label">{name}</span>
+            <span className="nav-label">{name==="Seasonal"?"Seasonal Planner":name}</span>
           </button>
         ))}
       </nav>
       <div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div>
     </aside>
-    <main><header className="topbar"><span>yojohan. <i>/</i> {active}</span><div className="sync"><span className={error?"dot warn":loading?"dot loading":"dot"}/>{error?"Conexión pendiente":loading?"Consultando MAL":"MAL · SOLO LECTURA"}<button onClick={()=>void loadAnime()} aria-label="Actualizar datos desde MAL en modo de solo lectura">↻</button></div></header>
+    <main><header className="topbar"><span>yojohan. <i>/</i> {active==="Seasonal"?"Seasonal Planner":active}</span><div className="sync"><span className={error?"dot warn":loading?"dot loading":"dot"}/>{error?"Conexión pendiente":loading?"Consultando MAL":"MAL · SOLO LECTURA"}<button onClick={()=>void loadAnime()} aria-label="Actualizar datos desde MAL en modo de solo lectura">↻</button></div></header>
       {!storageWritable&&storageReady&&<div className="notice">El guardado automático está pausado para proteger tus datos locales. No se sobrescribió el contenido que no pudo validarse. Podés recuperar el espacio importando un respaldo válido. <button onClick={()=>setActive("Import")}>Ir a respaldos</button></div>}
       <section className="heading"><div><h1>{titles[active]}</h1>{active === "Dashboard" && <p lang="en">{BRAND_TAGLINE}</p>}</div></section>
       {notice&&<div className="notice" role="status" aria-live="polite">{notice}<button onClick={()=>setNotice("")} aria-label="Cerrar aviso">×</button></div>}

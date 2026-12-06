@@ -29,3 +29,24 @@
 @media(max-width:600px){.seasonal-card{grid-template-columns:78px minmax(0,1fr);gap:9px}.seasonal-title{font-size:14px}}
 
 .seasonal-planner{--yo-heading:inherit;--yo-muted:#b3aabd;--yo-violet:#a575d9;--yo-violet-light:#c8a6f5;--yo-control:#191720;--yo-border:#332c40}
+
+/* AniChart-inspired alternate presentation, scoped to the planner. */
+.seasonal-view-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px}
+.seasonal-format-tabs,.seasonal-layout-toggle{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.seasonal-layout-toggle button{display:flex;align-items:center;gap:5px}
+.seasonal-view-toolbar button[aria-pressed=true]{background:#30253e;color:var(--yo-violet-light);border-color:var(--yo-violet)}
+.seasonal-group{min-width:0;display:grid;gap:10px;margin-top:6px}
+.seasonal-group h3{margin:0;font:600 18px/1.3 "Space Grotesk",sans-serif;color:#eeeaf4}
+.seasonal-group h3 span{font:400 12px/1.2 "DM Sans",sans-serif;color:var(--yo-muted);margin-left:5px}
+.seasonal-list.seasonal-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;align-items:start}
+.seasonal-grid .seasonal-card{grid-template-columns: minmax(100px,40%) minmax(0,1fr);align-items:stretch;gap:0;padding:0;min-height:190px;overflow:hidden;background:#17151f}
+.seasonal-grid .seasonal-cover{position:relative;aspect-ratio:auto;min-height:190px;border-radius:0}
+.seasonal-grid .seasonal-cover img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;object-position:center top}
+.seasonal-grid .seasonal-cover .seasonal-title{display:block;position:relative;z-index:1;margin-top:130px;padding:9px 8px;background:#14101ce8;color:#fff;font-size:12px;line-height:1.3}
+.seasonal-grid .seasonal-info{display:flex;flex-direction:column;align-items:flex-start;padding:10px;gap:8px;min-width:0}
+.seasonal-grid .seasonal-info select{margin:auto 0 0;width:100%;padding:6px 4px}
+.seasonal-grid .seasonal-date{font-size:15px;color:#eeeaf4;font-weight:600}
+.seasonal-card[data-choice="planning"] select{border-color:#508b69;color:#92d9a4}
+.seasonal-card[data-choice="considering"] select{border-color:#9b7948;color:#f0c178}
+.seasonal-card[data-choice="skipping"] select{border-color:#87515b;color:#eda0ad}
+@media(max-width:600px){.seasonal-list.seasonal-grid{grid-template-columns:1fr}.seasonal-grid .seasonal-card{grid-template-columns:minmax(100px,40%) minmax(0,1fr)}}
