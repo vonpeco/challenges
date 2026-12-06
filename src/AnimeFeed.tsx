@@ -94,10 +94,14 @@ function XVideoFrame({id}: {id:string}) {
   return ()=>window.removeEventListener("message",resize);
  },[origin]);
  const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
- return <iframe ref={frame} className="feed-x-video-frame" title="Reproductor de X"
-  src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer" scrolling="no"
-  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-  allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{height}}/>;
+ const scale = 0.85;
+ return <div className="feed-x-video-viewport" style={{height:height * scale}}>
+  <iframe ref={frame} className="feed-x-video-frame" title="Reproductor de X"
+   src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer" scrolling="no"
+   sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+   allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
+   style={{height,width:`${100 / scale}%`,transform:`scale(${scale})`}}/>
+ </div>;
 }
 
 function XPostEmbed({id,url}: {id:string;url:string}) {

@@ -100,4 +100,13 @@ test("a failed inline X video switches to the embedded X player", async ({page})
   const player = page.locator('iframe[title="Reproductor de X"]');
   await expect(player).toHaveAttribute("scrolling", "no");
   await expect(player).toHaveCSS("height", "762px");
+  const viewport = page.locator(".feed-x-video-viewport");
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({width, height:844});
+    const frameBounds = (await player.boundingBox())!;
+    const viewportBounds = (await viewport.boundingBox())!;
+    expect(frameBounds.width).toBeCloseTo(viewportBounds.width, 0);
+    expect(frameBounds.height).toBeCloseTo(viewportBounds.height, 0);
+    expect(viewportBounds.x + viewportBounds.width).toBeLessThanOrEqual(width);
+  }
 });
