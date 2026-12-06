@@ -1,3 +1,4 @@
+import { Tweet } from "react-tweet";
 import {FeedComments} from "./FeedComments";
 import { useEffect, useRef, useState } from "react";
 import avatar from "../avatar.png";
@@ -75,27 +76,8 @@ function splitXPost(text: string) {
 }
 
 function XPostEmbed({id,url}: {id:string;url:string}) {
- const origin = "https://platform.twitter.com";
- const frame = useRef<HTMLIFrameElement>(null);
- const [height,setHeight] = useState(690);
- useEffect(()=>{
-  function resize(event: MessageEvent) {
-   if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
-   const message = event.data?.["twttr.embed"];
-   if (message?.method !== "twttr.private.resize" && message?.method !== "twttr.private.render") return;
-   const nextHeight = message.params?.[0]?.height;
-   if (typeof nextHeight === "number" && Number.isFinite(nextHeight) && nextHeight > 0 && nextHeight <= 5000) {
-    setHeight(Math.ceil(nextHeight) + 2);
-   }
-  }
-  window.addEventListener("message",resize);
-  return ()=>window.removeEventListener("message",resize);
- },[origin]);
- const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
- return <div className="feed-x-card">
-  <iframe ref={frame} title="Publicación de X" src={origin+"/embed/Tweet.html?"+query} loading="lazy"
-   referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-   style={{height}}/>
+ return <div className="feed-x-card" data-theme="dark">
+  <Tweet id={id} fallback={<span className="feed-notice" role="status">Cargando post de X…</span>}/>
   <a className="feed-x-source" href={url} target="_blank" rel="noopener noreferrer">Ver post en X ↗</a>
  </div>;
 }
