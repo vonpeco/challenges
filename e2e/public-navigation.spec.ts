@@ -93,8 +93,21 @@ test("a failed inline X video switches to the embedded X player", async ({page})
     }],
   }}}));
   await page.route(source, route => route.abort());
-  await page.route("https://platform.twitter.com/embed/Tweet.html?*", route => route.fulfill({body:"X player"}));
+  await page.route("https://platform.twitter.com/embed/Tweet.html?*", route => route.fulfill({contentType:"text/html",body:`<body style="margin:0;height:760px">X player<script>parent.postMessage({"twttr.embed":{method:"twttr.private.resize",params:[{height:760}]}},"*");</script></body>`}));
   await page.goto("/share/vonpeco-challenges");
   await page.getByRole("button", {name:"View video on X"}).click();
   await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", new RegExp("id=" + id));
+  const player = page.locator('iframe[title="Reproductor de X"]');
+  await expect(player).toHaveAttribute("scrolling", "no");
+  await expect(player).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
+  await expect(player).toHaveCSS("height", "762px");
+  const viewport = page.locator(".feed-x-video-viewport");
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({width, height:844});
+    const frameBounds = (await player.boundingBox())!;
+    const viewportBounds = (await viewport.boundingBox())!;
+    expect(frameBounds.width).toBeCloseTo(viewportBounds.width, 0);
+    expect(frameBounds.height).toBeCloseTo(viewportBounds.height, 0);
+    expect(viewportBounds.x + viewportBounds.width).toBeLessThanOrEqual(width);
+  }
 });
