@@ -75,7 +75,7 @@ test("only the feed owner can compose and publish from the mobile public page", 
   expect(posted).toBe(1);
 });
 
-test("X posts use the direct dark player without an intermediate video", async ({page}) => {
+test("X posts use the direct light player without an intermediate video", async ({page}) => {
   const id = "1234567890123456789";
   await page.route("**/api/publication?*", route => route.fulfill({json:{publication:{
     challenges:[],
@@ -88,7 +88,7 @@ test("X posts use the direct dark player without an intermediate video", async (
   await expect(page.locator(".feed-post-author time")).toHaveAttribute("datetime","2026-12-06T00:00:00Z");
   const player = page.locator('iframe[title="Reproductor de X"]');
   await expect(player).toHaveAttribute("scrolling", "no");
-  await expect(player).toHaveAttribute("src", /[?&]theme=dark(?:&|$)/);
+  await expect(player).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
   await expect(player).toHaveCSS("height", "762px");
   const viewport = page.locator(".feed-x-video-viewport");
   for (const width of [1280, 390, 320]) {
