@@ -79,13 +79,14 @@ test("X posts use the direct light player without an intermediate video", async 
   const id = "1234567890123456789";
   await page.route("**/api/publication?*", route => route.fulfill({json:{publication:{
     challenges:[],
-    feedPosts:[{id:"test-x",text:"https://x.com/example/status/" + id,createdAt:"2026-12-06T00:00:00Z",spoiler:false}],
+    feedPosts:[{id:"test-x",text:"https://x.com/example/status/" + id,createdAt:"2026-12-06T00:00:00Z",spoiler:false,pinned:true}],
   }}}));
   await page.route("https://platform.twitter.com/embed/Tweet.html?*", route => route.fulfill({contentType:"text/html",body:`<body style="margin:0;height:760px">X player<script>parent.postMessage({"twttr.embed":{method:"twttr.private.resize",params:[{height:760}]}},"*");</script></body>`}));
   await page.goto("/share/vonpeco-challenges");
   await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", new RegExp("id=" + id));
   await expect(page.getByRole("button", {name:"View video on X"})).toHaveCount(0);
   await expect(page.locator(".feed-post-author time")).toHaveAttribute("datetime","2026-12-06T00:00:00Z");
+  await expect(page.locator(".feed-byline .feed-pinned")).toHaveText("Publicación fijada");
   const player = page.locator('iframe[title="Reproductor de X"]');
   await expect(player).toHaveAttribute("scrolling", "no");
   await expect(player).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
@@ -93,10 +94,12 @@ test("X posts use the direct light player without an intermediate video", async 
   const viewport = page.locator(".feed-x-video-viewport");
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({width, height:844});
+    const byline = page.locator(".feed-post-author .feed-byline");
+    await expect(byline).toHaveCSS("flex-wrap","nowrap");
     const frameBounds = (await player.boundingBox())!;
     const viewportBounds = (await viewport.boundingBox())!;
     expect(frameBounds.width).toBeCloseTo(viewportBounds.width, 0);
-    expect(viewportBounds.width).toBeLessThanOrEqual(468);
+    expect(viewportBounds.width).toBeLessThanOrEqual(413);
     expect(frameBounds.height).toBeCloseTo(viewportBounds.height, 0);
     expect(viewportBounds.x + viewportBounds.width).toBeLessThanOrEqual(width);
   }
