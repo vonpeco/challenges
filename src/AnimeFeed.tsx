@@ -76,9 +76,68 @@ function splitXPost(text: string) {
  return null;
 }
 
+function XVideoFrame({id}: {id:string}) {
+ const origin = "https://platform.twitter.com";
+ const frame = useRef<HTMLIFrameElement>(null);
+ const [height,setHeight] = useState(690);
+ useEffect(()=>{
+  function resize(event: MessageEvent) {
+   if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+   const message = event.data?.["twttr.embed"];
+   if (message?.method !== "twttr.private.resize" && message?.method !== "twttr.private.render") return;
+   const nextHeight = message.params?.[0]?.height;
+   if (typeof nextHeight === "number" && Number.isFinite(nextHeight) && nextHeight > 0 && nextHeight <= 5000) {
+    setHeight(Math.ceil(nextHeight) + 2);
+   }
+  }
+  window.addEventListener("message",resize);
+  return ()=>window.removeEventListener("message",resize);
+ },[origin]);
+ const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
+ return <iframe ref={frame} className="feed-x-video-frame" title="Reproductor de X"
+  src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer"
+  sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+  allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{height}}/>;
+}
+
 function XPostEmbed({id,url}: {id:string;url:string}) {
- return <div className="feed-x-card" data-theme="dark">
-  <Tweet id={id} fallback={<span className="feed-notice" role="status">Cargando post de X…</span>}/>
+ const [useOriginalPlayer,setUseOriginalPlayer] = useState(false);
+ const playbackTimer = useRef<number | undefined>(undefined);
+ const clearPlaybackTimer = () => {
+  window.clearTimeout(playbackTimer.current);
+  playbackTimer.current=undefined;
+ };
+ useEffect(() => () => window.clearTimeout(playbackTimer.current), []);
+
+ const watchPlayback = (video: HTMLVideoElement) => {
+  clearPlaybackTimer();
+  playbackTimer.current=window.setTimeout(()=>{
+   if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) setUseOriginalPlayer(true);
+  }, 5000);
+ };
+
+ return <div className="feed-x-card" data-theme="dark"
+  onClickCapture={event=>{
+   const target=event.target;
+   const video=target instanceof Element ? target.closest("button")?.previousElementSibling : null;
+   if (video instanceof HTMLVideoElement) watchPlayback(video);
+  }}
+  onPlayCapture={event=>{
+   if (event.target instanceof HTMLVideoElement) watchPlayback(event.target);
+  }}
+  onPlayingCapture={clearPlaybackTimer}
+  onPauseCapture={event=>{
+   const video=event.target;
+   if (video instanceof HTMLVideoElement && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) clearPlaybackTimer();
+  }}
+  onErrorCapture={event=>{
+   if (playbackTimer.current === undefined || !(event.target instanceof Element) ||
+       !event.target.closest("video")) return;
+   clearPlaybackTimer();
+   setUseOriginalPlayer(true);
+  }}>
+  {useOriginalPlayer ? <XVideoFrame id={id}/> :
+   <Tweet id={id} fallback={<span className="feed-notice" role="status">Cargando post de X…</span>}/>}
   <a className="feed-x-source" href={url} target="_blank" rel="noopener noreferrer">Ver post en X ↗</a>
  </div>;
 }
