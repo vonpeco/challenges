@@ -75,38 +75,27 @@ function splitXPost(text: string) {
 }
 
 function XPostEmbed({id,url}: {id:string;url:string}) {
+ const origin = "https://platform.twitter.com";
  const frame = useRef<HTMLIFrameElement>(null);
- const [height,setHeight] = useState(0);
+ const [height,setHeight] = useState(640);
  useEffect(()=>{
   function resize(event: MessageEvent) {
-   if (event.source !== frame.current?.contentWindow || event.origin !== "null") return;
-   const nextHeight = event.data?.xPostHeight;
-   if (Number.isInteger(nextHeight) && nextHeight > 0 && nextHeight <= 5000) setHeight(nextHeight);
+   if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+   const message = event.data?.["twttr.embed"];
+   if (message?.method !== "twttr.private.resize") return;
+   const nextHeight = message.params?.[0]?.height;
+   if (typeof nextHeight === "number" && Number.isFinite(nextHeight) && nextHeight > 0 && nextHeight <= 5000) {
+    setHeight(Math.ceil(nextHeight));
+   }
   }
   window.addEventListener("message",resize);
   return ()=>window.removeEventListener("message",resize);
- },[]);
- // Keep the third-party widget in a separate, opaque origin.
- const widgetDocument = `<!doctype html><html lang="es"><meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1">
- <style>body{margin:0}#post{display:flow-root}</style>
- <div id="post"></div>
- <script src="https://platform.twitter.com/widgets.js"></script>
- <script>
-  const container = document.getElementById("post");
-  if (window.twttr) window.twttr.ready(function (twitter) {
-   twitter.widgets.createTweet("${id}", container, {theme:"dark",dnt:true,conversation:"none"}).then(function (widget) {
-    if (!widget) return;
-    const resize = function () { parent.postMessage({xPostHeight:Math.ceil(container.getBoundingClientRect().height)},"*"); };
-    new ResizeObserver(resize).observe(container);
-    resize();
-   }).catch(function () {});
-  });
- </script></html>`;
+ },[origin]);
+ const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
  return <div>
-  <iframe ref={frame} title="Publicación de X" srcDoc={widgetDocument} loading="lazy"
-   sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" tabIndex={height ? undefined : -1}
-   aria-hidden={height ? undefined : true} style={{display:"block",width:"100%",maxWidth:550,height:height||1,border:0}}/>
+  <iframe ref={frame} title="Publicación de X" src={origin+"/embed/Tweet.html?"+query} loading="lazy"
+   referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+   style={{display:"block",width:"100%",maxWidth:550,height,border:0}}/>
   <a className="feed-anime" href={url} target="_blank" rel="noopener noreferrer">Ver post en X ↗</a>
  </div>;
 }
