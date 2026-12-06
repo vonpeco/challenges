@@ -1,0 +1,22 @@
+import {test,expect} from "@playwright/test";
+test("History uses completion dates and does not claim list updates are episode events",async({page})=>{
+ const e=(id:number,title:string,finish_date?:string,score=0)=>({node:{id,title},list_status:{status:"completed",finish_date,score,updated_at:new Date().toISOString(),num_episodes_watched:12}});
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("**/api/animelist?*",r=>r.fulfill({json:{data:[e(1,"January A","2025-01-01",9),e(2,"January B","2025-01-15",7),e(3,"Year only","2025"),e(4,"Undated"),e(5,"Invalid","2025-02-30")],paging:{}}}));
+ await page.goto("/share/vonpeco-challenges");
+ const nav=page.getByRole("navigation",{name:"Secciones"});
+ await nav.getByRole("button",{name:"History",exact:true}).click();
+ const heat=page.getByRole("region",{name:"Completion by month"});
+ await expect(heat.getByRole("button",{name:"Jan 2025: 2 completed"})).toBeVisible();
+ await heat.getByRole("button",{name:"Jan 2025: 2 completed"}).click();
+ await expect(heat.getByText("2 completed · Mean score 8.00")).toBeVisible();
+ await expect(heat.locator(".history-title")).toHaveCount(2);
+ await heat.getByRole("button",{name:"2 without a finish date"}).click();
+ await expect(heat.locator(".history-title")).toHaveCount(2);
+ await heat.getByRole("button",{name:"1 without a finish month"}).click();
+ await expect(heat.locator(".history-title")).toHaveCount(1);
+ await expect(page.getByText("Latest list update per title, not episodes watched.",{exact:false})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ await expect(nav.getByRole("button",{name:"History",exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
