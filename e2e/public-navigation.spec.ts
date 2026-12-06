@@ -62,6 +62,8 @@ test("only the feed owner can compose and publish from the mobile public page", 
   await page.reload();
   await expect(editor).toBeVisible();
   await expect(page.getByRole("button", {name:"Visibilidad: Pública"})).toBeVisible();
+  await expect(page.getByRole("searchbox", {name:"Buscar publicaciones"})).toHaveCount(0);
+  await page.getByRole("button", {name:"Más opciones"}).click();
   await editor.fill("Un borrador");
   await page.getByRole("button", {name:"Guardar borrador"}).click();
   await expect(page.getByText("Borradores (1)")).toBeVisible();
