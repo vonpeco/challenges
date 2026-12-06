@@ -149,3 +149,5 @@ fieldset.feed-composer-content{border:0;padding:0;margin:0}
  .feed-composer-compact .feed-composer-actions .feed-chip{width:30px}
  .feed-composer-compact .feed-composer-actions .feed-send{padding-inline:8px}
 }
+
+.feed-x-video-frame{display:block;width:100%;border:0;border-radius:12px}
