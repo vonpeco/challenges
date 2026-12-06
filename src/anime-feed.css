@@ -135,3 +135,17 @@
   color: #d9b9fc;
   font-size: 12px;
 }
+
+fieldset.feed-composer-content{border:0;padding:0;margin:0}
+
+.public-feed-heading{max-width:600px;padding:0 12px 10px;border-bottom:1px solid #2c2737}
+.feed-composer-compact .feed-composer-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;padding:0}
+.feed-composer-compact .feed-composer-actions .feed-chip{display:grid;place-items:center;width:36px;height:40px;padding:0;border:0;border-radius:8px;flex:none}
+.feed-composer-compact .feed-composer-actions .feed-chip span{display:none}
+.feed-composer-compact .feed-composer-actions .feed-chip svg{width:18px;height:18px}
+.feed-composer-compact .feed-composer-actions .feed-send{margin-left:auto;min-width:0;padding:7px 12px}
+.feed-composer-compact .feed-more-options{display:grid;justify-items:start;gap:8px;margin-top:8px}
+@media(max-width:360px){
+ .feed-composer-compact .feed-composer-actions .feed-chip{width:30px}
+ .feed-composer-compact .feed-composer-actions .feed-send{padding-inline:8px}
+}

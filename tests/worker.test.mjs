@@ -249,3 +249,50 @@ test("MAL and staging Workers allow the canonical app and protected Vercel previ
     assert.equal(hostile.headers.get("Access-Control-Allow-Origin"),null);
   }
 });
+
+for (const [name, publicationWorker] of [["production", productionWorker], ["staging", stagingWorker]]) {
+  test(name + " public feed verifies ownership and appends without replacing the snapshot", async () => {
+    const slug = "vonpeco-challenges";
+    const challenges = [{id:"challenge-2025"}];
+    let snapshot = JSON.stringify({challenges, feedPosts:[{id:"existing"}]});
+    const db = {
+      prepare(sql) {
+        return {bind(...args) {
+          return {async first() {
+            if (sql.startsWith("SELECT auth_key")) return args[0] === id ? {auth_key:authKey} : null;
+            if (sql.startsWith("SELECT payload")) return args[0] === slug && args[1] === id ? {payload:snapshot} : null;
+            assert.match(sql, /^UPDATE awc_publications/);
+            const [next, , target, owner, previous] = args;
+            if (target !== slug || owner !== id || previous !== snapshot) return null;
+            snapshot = next;
+            return {slug};
+          }};
+        }};
+      },
+    };
+    async function send(payload, {target = slug, key = authKey} = {}) {
+      const updatedAt = new Date().toISOString();
+      const auth = await signature(key, 0, {updatedAt, iv:"feed:" + target, ciphertext:JSON.stringify(payload)});
+      return publicationWorker.fetch(new Request("https://worker.test/api/publication?id=" + id, {
+        method:"POST", headers:{Origin:origin, "Content-Type":"application/json"},
+        body:JSON.stringify({slug:target, updatedAt, payload, auth}),
+      }), {AWC_DB:db});
+    }
+    const verify = {action:"verify"};
+    assert.equal((await send(verify, {key:"c".repeat(64)})).status, 403);
+    assert.equal((await send(verify, {target:"another-feed"})).status, 403);
+    assert.equal((await send(verify)).status, 200);
+
+    const post = {id:crypto.randomUUID(), text:"Nuevo episodio", createdAt:new Date().toISOString(), spoiler:false};
+    assert.equal((await send({action:"publish", post:{...post, draft:true}})).status, 400);
+    assert.equal((await send({action:"publish", post:{...post, visibility:"private"}})).status, 400);
+    const second = {...post, id:crypto.randomUUID(), text:"Otra publicación"};
+    const responses = await Promise.all([post, second].map(item => send({action:"publish", post:item})));
+    assert.deepEqual(responses.map(response => response.status), [200, 200]);
+    assert.equal((await send({action:"publish", post})).status, 200);
+    const publication = JSON.parse(snapshot);
+    assert.deepEqual(publication.challenges, challenges);
+    assert.deepEqual(new Set(publication.feedPosts.map(item => item.id)), new Set(["existing", post.id, second.id]));
+    assert.equal(publication.feedPosts.length, 3);
+  });
+}
