@@ -1,13 +1,14 @@
 import {useEffect,useRef,useState} from "react";
-import {CalendarRange,Download,Upload,LayoutGrid,List} from "lucide-react";
+import {CalendarRange,Download,Upload,LayoutGrid,List,Heart} from "lucide-react";
 import "./seasonal-planner.css";
 import {parseSyncCode} from "./cloudSync.js";
 import {syncPlanner} from "./plannerSync.js";
+import {useSeasonalDetails} from "./seasonalDetails";
 
 const SEASONS=["winter","spring","summer","fall"] as const;
 type Season=typeof SEASONS[number];
 type Choice="planning"|"considering"|"skipping";
-type Anime={id:number;title:string;cover:string;type:string;episodes:number|null;studios:string;source:string;synopsis:string;date:string;genres:string;continuing?:boolean};
+type Anime={id:number;title:string;cover:string;type:string;episodes:number|null;studios:string;source:string;synopsis:string;date:string;genres:string;continuing?:boolean;members?:number};
 type Saved={anime:Anime;choice:Choice;year:number;season:Season};
 type SavedMap=Record<string,Saved>;
 const KEY="yojohan:seasonal-planner:v1";
@@ -39,12 +40,35 @@ function readState(key:string):LocalState{
 }
 function readChoices(key:string){try{return readState(key).selections}catch{return {}}}
 function edgeDate(v:unknown){if(typeof v!=="string"||!/^\d{8}$/.test(v))return "";const y=v.slice(0,4),m=v.slice(4,6),d=v.slice(6,8);if(m==="00")return y;if(Number(m)<1||Number(m)>12)return "";if(d==="00")return y+"-"+m;const iso=y+"-"+m+"-"+d;const date=new Date(iso+"T00:00:00Z");return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===iso?iso:""}
-function mapAnime(a:any):Anime{return {id:a.malId,title:str(a.title)||"Anime "+a.malId,cover:safeCover(a.imageUrl),type:str(a.type),episodes:Number.isInteger(a.episodes)&&a.episodes>0?a.episodes:null,studios:"",source:"",synopsis:"",date:edgeDate(a.startDate),genres:"",...(a.continuing===true?{continuing:true}:{})}}
+function mapAnime(a:any):Anime{return {id:a.malId,title:str(a.title)||"Anime "+a.malId,cover:safeCover(a.imageUrl),type:str(a.type),episodes:Number.isInteger(a.episodes)&&a.episodes>0?a.episodes:null,studios:"",source:"",synopsis:"",date:edgeDate(a.startDate),genres:"",...(Number.isSafeInteger(a.members)&&a.members>0?{members:a.members}:{}),...(a.continuing===true?{continuing:true}:{})}}
 const EDGE="https://jikan.lucashdo.com/v1";
 const GROUPS=["TV","ONA","Movie","Special","Leftovers","Other"] as const;
 function groupOf(a:Anime){return a.continuing===true?"Leftovers":a.type==="TV Special"?"Special":GROUPS.includes(a.type as typeof GROUPS[number])?a.type:"Other"}
 const VIEW_KEY=KEY+":layout";
 function initialLayout(){try{return localStorage.getItem(VIEW_KEY)==="grid"?"grid":"list"}catch{return "list"}}
+
+function displayDate(value:string){if(!/^\d{4}(?:-\d{2})?(?:-\d{2})?$/.test(value))return "TBA";if(value.length===4)return value;const d=new Date(value+(value.length===7?"-01":"")+"T00:00:00Z");if(Number.isNaN(d.getTime()))return "TBA";return new Intl.DateTimeFormat("en-US",{month:"long",...(value.length===10?{day:"numeric"} as const:{}),year:"numeric",timeZone:"UTC"}).format(d)}
+function SeasonalCard({anime:a,layout,choice,rank,disabled,onChange}:{anime:Anime;layout:"list"|"grid";choice:string;rank?:number;disabled:boolean;onChange:(value:string)=>void}){
+ const {ref,data,failed,retry}=useSeasonalDetails(a.id);
+ const modal=useRef<HTMLDialogElement>(null);
+ const studio=data?.studios.join(", ")||a.studios;
+ const genres=data?.genres.length?data.genres:a.genres.split(",").map(g=>g.trim()).filter(Boolean);
+ const synopsis=data?.synopsis||a.synopsis,source=data?.source||a.source,date=a.date||data?.date||"",episodes=data?.episodes??a.episodes;
+ const url="https://myanimelist.net/anime/"+a.id;
+ const title=<a className="seasonal-title" title={a.title} href={url} target="_blank" rel="noopener noreferrer">{a.title}</a>;
+ const detailsButton=<button type="button" className="seasonal-more" onClick={()=>modal.current?.showModal()}>Details</button>;
+ return <article ref={ref} className="seasonal-card" data-choice={choice}>
+  <div className="seasonal-cover">{a.cover?<img src={a.cover} alt="" loading="lazy"/>:null}{layout==="grid"&&<div className="seasonal-cover-label">{title}<p title={studio}>{studio||"Studio TBA"}</p></div>}</div>
+  <div className="seasonal-info">
+   {layout==="list"&&<div className="seasonal-list-title">{title}<p>{studio||"Studio TBA"}</p></div>}
+   <div className="seasonal-card-meta"><div><p className="seasonal-air-label">{a.continuing?"Continuing": "Premiere"}</p><p className="seasonal-date">{layout==="grid"?displayDate(date):date||"TBA"}</p></div>{rank!==undefined&&<span className="seasonal-popularity" title="Popularity within this season group (MAL members)"><Heart size={14} aria-hidden="true"/> #{rank}</span>}</div>
+   <p className="seasonal-source">{a.type} · {episodes?episodes+" eps":"Episodes TBA"}{source?" · "+source:""}</p>
+   <div className="seasonal-synopsis">{synopsis|| (failed?"Details unavailable.":"Loading details…")}</div>
+   <div className="seasonal-card-footer"><div className="seasonal-genres">{genres.slice(0,3).map(g=><span key={g}>{g}</span>)}</div><div className="seasonal-actions"><select disabled={disabled} aria-label={"Selection for "+a.title} value={choice} onChange={e=>onChange(e.target.value)}><option value="">Not selected</option>{Object.entries(choices).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select>{detailsButton}</div></div>
+  </div>
+  <dialog ref={modal} className="seasonal-detail-dialog" aria-label={"Details for "+a.title}><div className="seasonal-dialog-heading"><h3>{a.title}</h3><button type="button" onClick={()=>modal.current?.close()}>Close</button></div><p>{displayDate(date)} · {a.type} · {episodes?episodes+" episodes":"Episodes TBA"}</p><p>Studio: {studio||"TBA"} · Source: {source||"TBA"}</p>{genres.length>0&&<p>Genres: {genres.join(", ")}</p>}{data?.rating&&<p>Rating: {data.rating}</p>}{data?.stale&&<p>Cached details</p>}<p className="seasonal-full-synopsis">{synopsis||(failed?"Details unavailable.":"Loading details…")}</p>{failed&&<button type="button" onClick={retry}>Retry details</button>}<a href={url} target="_blank" rel="noopener noreferrer">View on MyAnimeList</a></dialog>
+ </article>
+}
 
 export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{privateMode?:boolean;syncCode?:string;api?:string}={}){
  const key=privateMode?KEY+":private:"+(parseSyncCode(syncCode)?.id??"local"):KEY;
@@ -114,7 +138,9 @@ export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{
  const filtered=(view==="selected"?selected.map(v=>catalog.find(a=>a.id===v.anime.id)??v.anime):catalog).filter(a=>(!query||[a.title,a.studios,a.genres].join(" ").toLowerCase().includes(query.toLowerCase()))&&(filter==="all"||saved[prefix+a.id]?.choice===filter));
  const groups=GROUPS.map(name=>({name,items:filtered.filter(a=>groupOf(a)===name)})).filter(g=>g.items.length>0);
  const visibleGroups=groups.filter(g=>format==="All"||g.name===format);
- function renderCard(a:Anime){const choice=saved[prefix+a.id]?.choice||"";const title=<a className="seasonal-title" href={"https://myanimelist.net/anime/"+a.id} target="_blank" rel="noopener noreferrer">{a.title}</a>;return <article key={a.id} className="seasonal-card" data-choice={choice}><div className="seasonal-cover">{a.cover?<img src={a.cover} alt="" loading="lazy"/>:null}{layout==="grid"&&title}</div><div className="seasonal-info">{layout==="list"&&title}<p>{[a.type,a.episodes?a.episodes+" episodes":"Episodes TBA",a.studios].filter(Boolean).join(" · ")}</p>{a.date&&a.date!=="Not available"&&<p className="seasonal-date">{a.date}</p>}{a.continuing&&<p>Continuing from a previous season</p>}{a.genres&&<p>{a.genres}</p>}{a.source&&<p>Source: {a.source}</p>}{a.synopsis&&<details><summary>Synopsis</summary><p>{a.synopsis}</p></details>}<select disabled={syncBusy} aria-label={"Selection for "+a.title} value={choice} onChange={e=>change(a,e.target.value)}><option value="">Not selected</option>{Object.entries(choices).map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></div></article>}
+ const rank=new Map<number,number>();for(const group of GROUPS){catalog.filter(a=>groupOf(a)===group&&a.members!==undefined).sort((a,b)=>b.members!-a.members!).forEach((a,i)=>rank.set(a.id,i+1))}
+ function renderCard(a:Anime){return <SeasonalCard key={a.id} anime={a} layout={layout} choice={saved[prefix+a.id]?.choice||""} rank={rank.get(a.id)} disabled={syncBusy} onChange={value=>change(a,value)}/>}
+
 
  return <section className="seasonal-planner">
  <header className="public-section-heading"><div><h2>Seasonal Planner</h2><p>Discover your next season</p></div><CalendarRange size={22} aria-hidden="true"/></header>
@@ -127,7 +153,7 @@ export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{
  <div className="seasonal-controls"><button type="button" aria-pressed={view==="all"} onClick={()=>{setView("all");setFilter("all");setFormat("All")}}>Browse</button><button type="button" aria-pressed={view==="selected"} onClick={()=>{setView("selected");setFilter("all");setFormat("All")}}>My selection ({selected.length})</button>
  <select aria-label="Filter selection" value={filter} onChange={e=>{setFilter(e.target.value as "all"|Choice);setFormat("All")}}><option value="all">All statuses</option>{Object.entries(choices).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
  <input aria-label="Search visible anime" placeholder="Search seasonal titles" value={query} onChange={e=>{setQuery(e.target.value);setFormat("All")}}/></div>
- <p className="seasonal-note">{privateMode?(ready?"Private selections sync in an independent encrypted record using your existing workspace code. Never published or sent to MAL.":"Private selections stored locally. Configure your workspace sync code in Settings to enable encrypted sync."):"Visitor selections are local to this browser only. To sync your own selections, open the private planner."} Catalog via <a href="https://jikan.lucashdo.com/" target="_blank" rel="noopener noreferrer">Jikan-Edge</a>. TV, ONA, movies and specials are shown; OVA and unknown formats are excluded because the compact catalog has no age rating. Open a title on MAL for full details.</p>
+ <p className="seasonal-note">{privateMode?(ready?"Private selections sync in an independent encrypted record using your existing workspace code. Never published or sent to MAL.":"Private selections stored locally. Configure your workspace sync code in Settings to enable encrypted sync."):"Visitor selections are local to this browser only. To sync your own selections, open the private planner."} Catalog via <a href="https://jikan.lucashdo.com/" target="_blank" rel="noopener noreferrer">Jikan-Edge</a>. TV, ONA, movies and specials are shown; OVA and unknown formats are excluded because the compact catalog has no age rating. Public details load as cards come into view. Missing data is left unspecified.</p>
  {privateMode&&<div className="seasonal-controls"><button type="button" disabled={!ready||syncBusy} onClick={()=>void sync()}>Sync choices</button>{syncStatus&&<span role="status" className="seasonal-note">{syncStatus}</span>}{conflict&&<><button type="button" disabled={syncBusy} onClick={()=>void sync("local")}>Prefer this device for conflicts</button><button type="button" disabled={syncBusy} onClick={()=>void sync("remote")}>Prefer cloud for conflicts</button></>}</div>}
  <div className="seasonal-controls"><button type="button" onClick={backup}><Download size={15}/> Export choices</button><label className="seasonal-import"><Upload size={15}/> Import choices<input aria-label="Import planner backup" type="file" disabled={syncBusy} accept="application/json,.json" onChange={e=>{void restore(e.target.files?.[0]);e.target.value=""}}/></label></div>
  {stale&&view==="all"&&<p className="seasonal-note">Showing cached catalog data; the provider could not refresh it.</p>}
