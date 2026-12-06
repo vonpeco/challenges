@@ -4,7 +4,7 @@ import { Brand, BRAND_TAGLINE } from "./Brand";
 import AskPeco from "./AskPeco";
 import Schedule from "./Schedule";
 import { FeedTimeline, type FeedPost } from "./AnimeFeed";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import "./public.css";
 import MalStatistics from "./MalBanner";
 import AnimeHistory from "./AnimeHistory";
@@ -30,7 +30,7 @@ type PublicChallenge = {
   description?: string;
   categories: PublicCategory[];
 };
-type Publication = { title?: string; updatedAt?: string; challenges: PublicChallenge[]; feedPosts?: FeedPost[] };
+export type Publication = { title?: string; updatedAt?: string; challenges: PublicChallenge[]; feedPosts?: FeedPost[] };
 
 const isPreviewHost = window.location.hostname.startsWith("awc2027vonpeco-preview-") || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
 const API = isPreviewHost
@@ -43,9 +43,13 @@ const statusLabel: Record<PublicCriterion["status"], string> = {
   pending_validation: "Pendiente"
 };
 
-export default function PublicPage() {
+export function publicPageSlug() {
   const appPath = window.location.pathname.startsWith(import.meta.env.BASE_URL) ? "/" + window.location.pathname.slice(import.meta.env.BASE_URL.length) : window.location.pathname;
-  const slug = appPath.split("/").filter(Boolean)[1] || "vonpeco-challenges";
+  return appPath.split("/").filter(Boolean)[1] || "vonpeco-challenges";
+}
+
+export default function PublicPage({ composer }: { composer?: (onPublished: (publication: Publication) => void) => ReactNode }) {
+  const slug = publicPageSlug();
   const [publication, setPublication] = useState<Publication | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -118,7 +122,7 @@ export default function PublicPage() {
   return <main className="public-shell">
     {identity}
     <div className="public-layout"><aside className="public-sidebar"><a className="public-profile-card" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><img src={avatar} alt=""/><strong>VonPeco</strong></a><nav className="public-section-nav" aria-label="Secciones">{([["feed","Feed",FeedIcon],["challenges","Challenges",ChallengesIcon],["schedule","Schedule",ScheduleIcon],["seasonal","Seasonal Planner",SeasonalIcon],["ask","Ask Peco",AskIcon],["statistics","Statistics",StatisticsIcon],["history","History",HistoryIcon]] as const).map(([id,label,Icon])=><button key={id} type="button" className={section===id?"active":""} aria-label={label} title={label} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}><Icon size={24} aria-hidden="true"/><span>{label}</span></button>)}<a className="public-nav-mal" aria-label="MyAnimeList" title="MyAnimeList" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><ExternalLink size={24} aria-hidden="true"/><span>MyAnimeList</span></a></nav></aside><div className="public-section-content">
-    {section==="feed"?<>{postId&&<div className="feed-shell"><button type="button" className="feed-chip" onClick={()=>{const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}>← Volver al Feed</button>{!(publication.feedPosts??[]).some(p=>p.visibility!=="private"&&p.draft!==true&&p.id===postId)&&<p className="feed-empty">Esta publicación no está disponible.</p>}</div>}<FeedTimeline likesApi={API} slug={slug} key={postId} posts={(publication.feedPosts??[]).filter(p=>p.visibility!=="private"&&p.draft!==true&&(!postId||p.id===postId))}/></>:section==="seasonal"?<SeasonalPlanner/>:section==="history"?<AnimeHistory/>:section==="statistics"?<MalStatistics/>:section==="schedule"?<Schedule publicView/>:section==="ask"?<AskPeco api={API} slug={slug}/>:<>
+    {section==="feed"?<><header className="public-section-heading public-feed-heading"><h2>Feed</h2></header>{!postId&&composer?.(setPublication)}{postId&&<div className="feed-shell"><button type="button" className="feed-chip" onClick={()=>{const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}>← Volver al Feed</button>{!(publication.feedPosts??[]).some(p=>p.visibility!=="private"&&p.draft!==true&&p.id===postId)&&<p className="feed-empty">Esta publicación no está disponible.</p>}</div>}<FeedTimeline streamlined likesApi={API} slug={slug} key={postId} posts={(publication.feedPosts??[]).filter(p=>p.visibility!=="private"&&p.draft!==true&&(!postId||p.id===postId))}/></>:section==="seasonal"?<SeasonalPlanner/>:section==="history"?<AnimeHistory/>:section==="statistics"?<MalStatistics/>:section==="schedule"?<Schedule publicView/>:section==="ask"?<AskPeco api={API} slug={slug}/>:<>
     <header className="public-section-heading"><div><h2>Challenges</h2><p lang="en">My watching challenges</p></div><Trophy size={22} aria-hidden="true"/></header>
 
     {publication.challenges.length > 1 && <nav className="public-challenge-tabs" aria-label="Challenges">
