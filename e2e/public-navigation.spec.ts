@@ -94,6 +94,8 @@ test("X posts use the direct light player without an intermediate video", async 
   const viewport = page.locator(".feed-x-video-viewport");
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({width, height:844});
+    const byline = page.locator(".feed-post-author .feed-byline");
+    await expect(byline).toHaveCSS("flex-wrap","nowrap");
     const frameBounds = (await player.boundingBox())!;
     const viewportBounds = (await viewport.boundingBox())!;
     expect(frameBounds.width).toBeCloseTo(viewportBounds.width, 0);
