@@ -95,7 +95,7 @@ function XVideoFrame({id}: {id:string}) {
  },[origin]);
  const query = new URLSearchParams({id,theme:"dark",dnt:"true",hideThread:"true",lang:"es"});
  return <iframe ref={frame} className="feed-x-video-frame" title="Reproductor de X"
-  src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer"
+  src={origin+"/embed/Tweet.html?"+query} referrerPolicy="no-referrer" scrolling="no"
   sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
   allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{height}}/>;
 }
