@@ -19,14 +19,17 @@ test.describe("Android navigation", () => {
     expect(quickBounds.y + quickBounds.height).toBeLessThan(navBounds.y);
 
     const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule", "Seasonal Planner", "Stacks"];
-    await expect(navigation.getByRole("button")).toHaveCount(sections.length);
+    await expect(navigation.getByRole("button")).toHaveCount(5);
+    const primary=["Anime Feed","Challenges","Schedule","Stacks"];
+    const more=navigation.getByRole("button",{name:"More",exact:true});
     for (const section of sections) {
+      const secondary=!primary.includes(section);
+      if(secondary)await more.tap();
       const button = navigation.getByRole("button", { name: section, exact: true });
       await expect(button.locator("svg.lucide")).toHaveAttribute("aria-hidden", "true");
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await button.tap();
-      await expect(button).toHaveAttribute("aria-current", "page");
-      await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+      if(secondary){await expect(navigation.getByRole("dialog")).toBeHidden();await expect(more).toHaveClass(/active/)}else await expect(button).toHaveAttribute("aria-current", "page");
       await expect(page.locator(".topbar")).toContainText(section);
     }
     await quickAccess.tap();
@@ -89,7 +92,8 @@ test("public outline icons remain distinct, accessible and aligned",async({page}
  const bounds=await seasonal.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector("span")!.getBoundingClientRect();return t.right<=b.right&&t.left>=b.left});
  expect(bounds).toBe(true);
  await page.setViewportSize({width:390,height:844});
- await expect(seasonal).toBeVisible();
+ await expect(nav.getByRole("button",{name:"More",exact:true})).toHaveClass(/active/);
+ await nav.getByRole("button",{name:"More",exact:true}).click();await expect(seasonal).toBeVisible();await nav.getByRole("button",{name:"Close More",exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 

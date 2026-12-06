@@ -1,3 +1,4 @@
+import ResponsiveNavigation from "./ResponsiveNavigation";
 import Stacks from "./Stacks";
 import { Layers as StacksIcon } from "lucide-react";
 import Schedule from "./Schedule";
@@ -1173,14 +1174,7 @@ export default function App({publicView = false}: {publicView?: boolean}) {
         <Brand />
       </a>
       <div className="side-label">ESPACIO DE TRABAJO</div>
-      <nav aria-label="Navegación principal">
-        {sections.map(({ name, Icon }) => (
-          <button key={name} type="button" className={active === name ? "nav active" : "nav"} aria-current={active === name ? "page" : undefined} onClick={() => setActive(name)}>
-            <Icon size={20} aria-hidden="true" focusable="false" />
-            <span className="nav-label">{name==="Seasonal"?"Seasonal Planner":name}</span>
-          </button>
-        ))}
-      </nav>
+      <ResponsiveNavigation items={sections.map(({name,Icon})=>({id:name,Icon,label:name==="Seasonal"?"Seasonal Planner":name,primary:({"Anime Feed":1,Challenges:2,Schedule:3,Stacks:4} as Partial<Record<Section,number>>)[name]}))} active={active} onSelect={setActive}/>
       <div className="profile"><div className="avatar">V</div><div><b>VonPeco</b><small>MyAnimeList</small></div><span className="online"/></div>
     </aside>
     <main><header className="topbar"><span>yojohan. <i>/</i> {active==="Seasonal"?"Seasonal Planner":active}</span><div className="sync"><span className={error?"dot warn":loading?"dot loading":"dot"}/>{error?"Conexión pendiente":loading?"Consultando MAL":"MAL · SOLO LECTURA"}<button onClick={()=>void loadAnime()} aria-label="Actualizar datos desde MAL en modo de solo lectura">↻</button></div></header>
