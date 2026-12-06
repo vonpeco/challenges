@@ -144,4 +144,4 @@ fieldset.feed-composer-content{border:0;padding:0;margin:0}
 .feed-timeline .feed-post-author .feed-byline{flex-direction:row;align-items:baseline;gap:5px;flex-wrap:wrap}
 .feed-timeline .feed-byline time::before{content:"· ";}
 .feed-x-source{color:#8b98a5}
-.feed-x-video-viewport{border-radius:8px;background:#000}
+.feed-x-video-viewport{width:100%;border-radius:8px;background:#000}
