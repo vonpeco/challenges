@@ -26,3 +26,24 @@
 .mal-banner-formats div:last-child{display:none}
 .mal-banner-formats b{font-size:14px}.mal-banner-formats span{font-size:9px}
 }
+
+/* Recent list updates share the banner's existing data request and span both grid tracks. */
+.mal-recent-updates{grid-column:1/-1;min-width:0;background:#191720;border-radius:7px;padding:10px}
+.mal-recent-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0 0 6px;border-bottom:1px solid #332c40}
+.mal-recent-heading h2{font:600 14px/1.2 var(--yo-heading,"Space Grotesk",sans-serif);margin:0;color:#eeeaf4}
+.mal-recent-heading a,.mal-recent-title{color:#c8a6f5;text-decoration:none}
+.mal-recent-heading a{font-size:11px;white-space:nowrap}
+.mal-recent-heading a:hover,.mal-recent-title:hover{text-decoration:underline}
+.mal-recent-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mal-recent-item{display:flex;align-items:flex-start;min-width:0;gap:8px}
+.mal-recent-cover{display:block;flex:0 0 36px;width:36px;aspect-ratio:2/3;overflow:hidden;border-radius:3px;background:#30253e}
+.mal-recent-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.mal-recent-body{flex:1;min-width:0;display:grid;gap:5px}
+.mal-recent-title{display:block;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.mal-recent-body progress,.mal-recent-unknown{display:block;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;appearance:none;background:#332c40}
+.mal-recent-body progress::-webkit-progress-bar{background:#332c40;border-radius:3px}
+.mal-recent-body progress::-webkit-progress-value{background:#a575d9;border-radius:3px}
+.mal-recent-body progress::-moz-progress-bar{background:#a575d9;border-radius:3px}
+.mal-recent-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 5px;font-size:10px;color:#aaa4b7}
+.mal-recent-meta b{color:#eeeaf4}.mal-recent-meta time{white-space:nowrap}
+@media(max-width:600px){.mal-recent-updates{grid-row:4;margin-top:10px;padding:8px 0 0;border-top:1px solid #332c40;border-radius:0}.mal-recent-list{grid-template-columns:minmax(0,1fr);gap:9px}.mal-recent-title{font-size:12px}.mal-recent-meta{font-size:11px}}
