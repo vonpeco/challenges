@@ -75,31 +75,20 @@ test("only the feed owner can compose and publish from the mobile public page", 
   expect(posted).toBe(1);
 });
 
-test("a failed inline X video switches to the embedded X player", async ({page}) => {
+test("X posts use the direct dark player without an intermediate video", async ({page}) => {
   const id = "1234567890123456789";
-  const source = "https://video.twimg.com/test.mp4";
   await page.route("**/api/publication?*", route => route.fulfill({json:{publication:{
     challenges:[],
     feedPosts:[{id:"test-x",text:"https://x.com/example/status/" + id,createdAt:"2026-12-06T00:00:00Z",spoiler:false}],
   }}}));
-  await page.route("https://react-tweet.vercel.app/api/tweet/" + id, route => route.fulfill({json:{data:{
-    __typename:"Tweet", id_str:id, text:"Example video", display_text_range:[0,13],
-    created_at:"2026-12-06T00:00:00Z", favorite_count:0, conversation_count:0,
-    user:{name:"Example",screen_name:"example",profile_image_url_https:"https://pbs.twimg.com/example.jpg"},
-    mediaDetails:[{
-      type:"video", media_url_https:"https://pbs.twimg.com/example.jpg",
-      original_info:{width:640,height:360}, sizes:{small:{w:640,h:360}},
-      video_info:{aspect_ratio:[16,9],variants:[{content_type:"video/mp4",url:source}]},
-    }],
-  }}}));
-  await page.route(source, route => route.abort());
   await page.route("https://platform.twitter.com/embed/Tweet.html?*", route => route.fulfill({contentType:"text/html",body:`<body style="margin:0;height:760px">X player<script>parent.postMessage({"twttr.embed":{method:"twttr.private.resize",params:[{height:760}]}},"*");</script></body>`}));
   await page.goto("/share/vonpeco-challenges");
-  await page.getByRole("button", {name:"View video on X"}).click();
   await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", new RegExp("id=" + id));
+  await expect(page.getByRole("button", {name:"View video on X"})).toHaveCount(0);
+  await expect(page.locator(".feed-post-author time")).toHaveAttribute("datetime","2026-12-06T00:00:00Z");
   const player = page.locator('iframe[title="Reproductor de X"]');
   await expect(player).toHaveAttribute("scrolling", "no");
-  await expect(player).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
+  await expect(player).toHaveAttribute("src", /[?&]theme=dark(?:&|$)/);
   await expect(player).toHaveCSS("height", "762px");
   const viewport = page.locator(".feed-x-video-viewport");
   for (const width of [1280, 390, 320]) {

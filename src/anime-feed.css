@@ -109,26 +109,10 @@
 
 .feed-x-card {
   width: 100%;
-  max-width: 380px;
+  max-width: 100%;
   margin: 8px 0;
 }
-.feed-x-card .react-tweet-theme {
-  --tweet-container-margin: 0;
-  --tweet-border: 1px solid #3a3146;
-  --tweet-font-family: inherit;
-  --tweet-font-color: #f0edf5;
-  --tweet-font-color-secondary: #b6a8c8;
-  --tweet-bg-color: #18151f;
-  --tweet-bg-color-hover: #201a2a;
-  --tweet-quoted-bg-color-hover: #242030;
-  --tweet-color-blue-primary: #b69ae9;
-  --tweet-color-blue-secondary: #d9b9fc;
-  --tweet-color-blue-secondary-hover: #352642;
-  --tweet-body-font-size: 0.9375rem;
-  --tweet-body-line-height: 1.4;
-  --tweet-skeleton-gradient: linear-gradient(270deg, #18151f, #242030, #18151f);
-  max-width: 100%;
-}
+
 .feed-x-source {
   display: inline-block;
   margin: 5px 6px 2px;
@@ -152,3 +136,12 @@ fieldset.feed-composer-content{border:0;padding:0;margin:0}
 
 .feed-x-video-viewport{overflow:hidden;border-radius:12px}
 .feed-x-video-frame{display:block;border:0;transform-origin:top left}
+
+/* Timeline: align the body with the author, not the avatar. */
+.feed-timeline .feed-post-content{position:relative;padding-left:44px;box-sizing:border-box}
+.feed-timeline .feed-post-author{min-height:20px;gap:0;margin-bottom:4px}
+.feed-timeline .feed-post-author .feed-avatar{position:absolute;left:0;top:0;width:36px;height:36px;flex-basis:36px}
+.feed-timeline .feed-post-author .feed-byline{flex-direction:row;align-items:baseline;gap:5px;flex-wrap:wrap}
+.feed-timeline .feed-byline time::before{content:"· ";}
+.feed-x-source{color:#8b98a5}
+.feed-x-video-viewport{border-radius:8px;background:#000}
