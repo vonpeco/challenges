@@ -1,4 +1,4 @@
-import { Newspaper, Trophy, CalendarDays, Mail, ExternalLink, PanelLeftClose, PanelLeftOpen, BarChart3 } from "lucide-react";
+import { Newspaper, Trophy, CalendarDays, Mail, ExternalLink, BarChart3 } from "lucide-react";
 import { Brand, BRAND_TAGLINE } from "./Brand";
 import AskPeco from "./AskPeco";
 import Schedule from "./Schedule";
@@ -48,10 +48,6 @@ export default function PublicPage() {
   const [error, setError] = useState("");
   const [postId,setPostId]=useState(()=>new URLSearchParams(window.location.search).get("post")||"");
   const [section,setSection]=useState<"feed"|"challenges"|"ask"|"schedule"|"statistics">("feed");
-  const [menuCollapsed,setMenuCollapsed]=useState<boolean|null>(null);
-  const [compactViewport,setCompactViewport]=useState(()=>window.matchMedia("(min-width:901px) and (max-width:1050px)").matches);
-  useEffect(()=>{const media=window.matchMedia("(min-width:901px) and (max-width:1050px)");const sync=()=>setCompactViewport(media.matches);media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync)},[]);
-  const collapsed=menuCollapsed??compactViewport;
   const [selectedChallenge, setSelectedChallenge] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState("all");
   const [selectedCategory,setSelectedCategory]=useState("");
@@ -118,7 +114,7 @@ export default function PublicPage() {
 
   return <main className="public-shell">
     {identity}
-    <div className="public-layout"><aside className="public-sidebar"><a className="public-profile-card" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><img src={avatar} alt=""/><strong>VonPeco</strong></a><nav className="public-section-nav" data-collapsed={collapsed} aria-label="Secciones">{([["feed","Feed",Newspaper],["challenges","Challenges",Trophy],["schedule","Schedule",CalendarDays],["ask","Ask Peco",Mail],["statistics","Statistics",BarChart3]] as const).map(([id,label,Icon])=><button key={id} type="button" className={section===id?"active":""} aria-label={label} title={label} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}><Icon size={24} aria-hidden="true"/><span>{label}</span></button>)}<a className="public-nav-mal" aria-label="MyAnimeList" title="MyAnimeList" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><ExternalLink size={24} aria-hidden="true"/><span>MyAnimeList</span></a><button className="public-nav-toggle" type="button" aria-label={collapsed?"Expandir menú":"Contraer menú"} title={collapsed?"Expandir menú":"Contraer menú"} aria-expanded={!collapsed} onClick={()=>setMenuCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen size={24} aria-hidden="true"/>:<PanelLeftClose size={24} aria-hidden="true"/>}<span>{collapsed?"Expandir":"Contraer"}</span></button></nav></aside><div className="public-section-content">
+    <div className="public-layout"><aside className="public-sidebar"><a className="public-profile-card" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><img src={avatar} alt=""/><strong>VonPeco</strong></a><nav className="public-section-nav" aria-label="Secciones">{([["feed","Feed",Newspaper],["challenges","Challenges",Trophy],["schedule","Schedule",CalendarDays],["ask","Ask Peco",Mail],["statistics","Statistics",BarChart3]] as const).map(([id,label,Icon])=><button key={id} type="button" className={section===id?"active":""} aria-label={label} title={label} aria-pressed={section===id} onClick={()=>{setSection(id);if(postId){const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}}><Icon size={24} aria-hidden="true"/><span>{label}</span></button>)}<a className="public-nav-mal" aria-label="MyAnimeList" title="MyAnimeList" href="https://myanimelist.net/profile/VonPeco" target="_blank" rel="noopener noreferrer"><ExternalLink size={24} aria-hidden="true"/><span>MyAnimeList</span></a></nav></aside><div className="public-section-content">
     {section==="feed"?<>{postId&&<div className="feed-shell"><button type="button" className="feed-chip" onClick={()=>{const u=new URL(window.location.href);u.searchParams.delete("post");window.history.replaceState(null,"",u);setPostId("")}}>← Volver al Feed</button>{!(publication.feedPosts??[]).some(p=>p.visibility!=="private"&&p.draft!==true&&p.id===postId)&&<p className="feed-empty">Esta publicación no está disponible.</p>}</div>}<FeedTimeline likesApi={API} slug={slug} key={postId} posts={(publication.feedPosts??[]).filter(p=>p.visibility!=="private"&&p.draft!==true&&(!postId||p.id===postId))}/></>:section==="statistics"?<MalStatistics/>:section==="schedule"?<Schedule publicView/>:section==="ask"?<AskPeco api={API} slug={slug}/>:<>
     <header className="public-section-heading"><div><h2>Challenges</h2><p lang="en">My watching challenges</p></div><Trophy size={22} aria-hidden="true"/></header>
 

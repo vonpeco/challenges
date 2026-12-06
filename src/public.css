@@ -329,7 +329,7 @@ html:has(.public-layout){scrollbar-gutter:stable both-edges}
  html:has(.public-layout){scrollbar-gutter:auto}
 }
 
-/* Instagram-inspired menu: compact icons within the same reserved avatar-width track. */
+/* Static public menu with icon and label navigation. */
 .public-shell .public-section-nav{gap:6px}
 .public-shell .public-section-nav :is(button,.public-nav-mal){font-family:var(--yo-heading);font-size:14px;line-height:1.2;border:0;border-radius:9px;box-shadow:none;color:#d0c9da;gap:12px;padding:12px;min-height:48px}
 .public-shell .public-section-nav svg{width:24px;height:24px;stroke-width:1.7}
@@ -339,17 +339,11 @@ html:has(.public-layout){scrollbar-gutter:stable both-edges}
 .public-shell .public-section-nav :is(button,a):focus:not(:focus-visible){outline:none;box-shadow:none}
 .public-shell .public-section-nav :is(button,a):focus-visible{outline:2px solid var(--yo-violet-light);outline-offset:2px}
 .public-shell .public-section-nav .public-nav-mal{margin-top:10px;border-top:1px solid var(--yo-border);border-radius:0}
-.public-shell .public-section-nav .public-nav-toggle{color:var(--yo-muted);font-size:13px}
-@media(min-width:901px){
- .public-shell .public-section-nav[data-collapsed=true] :is(button,.public-nav-mal){width:48px;justify-content:center;padding:12px}
- .public-shell .public-section-nav[data-collapsed=true] :is(button,.public-nav-mal)>span{display:none}
- .public-shell .public-section-nav[data-collapsed=true] .public-nav-mal{border-top:1px solid var(--yo-border)}
-}
 @media(max-width:900px){
  .public-shell .public-section-nav{gap:3px}
  .public-shell .public-section-nav button{padding:5px 2px;gap:4px;font-size:11px;min-height:54px}
  .public-shell .public-section-nav button svg{width:21px;height:21px}
- .public-shell .public-section-nav .public-nav-toggle,.public-shell .public-section-nav .public-nav-mal{display:none}
+ .public-shell .public-section-nav .public-nav-mal{display:none}
 }
 
 /* Public header only: larger single-line wordmark, with breathing room above MAL. */
