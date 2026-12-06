@@ -249,3 +249,22 @@ test("MAL and staging Workers allow the canonical app and protected Vercel previ
     assert.equal(hostile.headers.get("Access-Control-Allow-Origin"),null);
   }
 });
+
+test("season catalog forwards only public metadata and rejects writes",async()=>{
+ const original=globalThis.fetch;const calls=[];
+ try{
+  globalThis.fetch=async(url,options)=>{calls.push({url:new URL(url),options});return Response.json({data:[{node:{id:1,title:"Example"}}],paging:{}})};
+  const url="https://worker.test/api/seasonal?year=2027&season=winter&page=2";
+  const env={MAL_CLIENT_ID:"synthetic"};
+  const response=await worker.fetch(new Request(url,{headers:{Origin:origin}}),env);
+  assert.equal(response.status,200);
+  assert.equal(calls[0].url.pathname,"/v2/anime/season/2027/winter");
+  assert.equal(calls[0].url.searchParams.get("offset"),"25");
+  assert.equal(calls[0].options.method,"GET");
+  assert.ok(!calls[0].url.searchParams.get("fields").includes("list_status"));
+  assert.ok(!calls[0].options.headers.Authorization);
+  for(const method of ["POST","PUT","PATCH","DELETE"])assert.equal((await worker.fetch(new Request(url,{method,headers:{Origin:origin}}),env)).status,405);
+  assert.equal((await worker.fetch(new Request(url.replace("winter","invalid"),{headers:{Origin:origin}}),env)).status,400);
+  assert.equal(calls.length,1);
+ }finally{globalThis.fetch=original}
+});

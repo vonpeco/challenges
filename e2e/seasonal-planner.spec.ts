@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 test("Seasonal planner uses public catalog and independent browser selections",async({page})=>{
  await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
- await page.route("https://api.jikan.moe/v4/seasons/**",r=>r.fulfill({json:{data:[{mal_id:11,title:"Next anime",type:"TV",episodes:12,studios:[{name:"Studio"}]}],pagination:{has_next_page:false}}}));
+ await page.route("**/api/seasonal?**",r=>r.fulfill({json:{data:[{node:{id:11,title:"Next anime",media_type:"tv",num_episodes:12,studios:[{name:"Studio"}]}}],paging:{}}}));
  const listRequests:string[]=[];page.on("request",r=>{if(r.url().includes("/api/animelist")||r.url().includes("/users/"))listRequests.push(r.url())});
  await page.goto("/share/vonpeco-challenges");
  const nav=page.getByRole("navigation",{name:"Secciones"});

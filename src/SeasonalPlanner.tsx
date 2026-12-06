@@ -38,7 +38,8 @@ function readState(key:string):LocalState{
  return {selections:decode(value.selections),baseline:decode(value.baseline),version:value.version};
 }
 function readChoices(key:string){try{return readState(key).selections}catch{return {}}}
-function mapAnime(a:any):Anime{return {id:a.mal_id,title:str(a.title)||"Anime "+a.mal_id,cover:safeCover(a.images?.jpg?.large_image_url||a.images?.jpg?.image_url),type:str(a.type),episodes:Number.isInteger(a.episodes)&&a.episodes>0?a.episodes:null,studios:Array.isArray(a.studios)?a.studios.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):"",source:str(a.source),synopsis:str(a.synopsis,3000),date:str(a.aired?.string),genres:Array.isArray(a.genres)?a.genres.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):""}}
+const MAL_CATALOG="https://mal-awc2027.madcapsoru.workers.dev";
+function mapAnime(a:any):Anime{return {id:a.id,title:str(a.title)||"Anime "+a.id,cover:safeCover(a.main_picture?.large||a.main_picture?.medium),type:str(a.media_type).toUpperCase(),episodes:Number.isInteger(a.num_episodes)&&a.num_episodes>0?a.num_episodes:null,studios:Array.isArray(a.studios)?a.studios.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):"",source:str(a.source).replaceAll("_"," "),synopsis:str(a.synopsis,3000),date:str(a.start_date),genres:Array.isArray(a.genres)?a.genres.map((x:any)=>str(x?.name)).filter(Boolean).join(", "):""}}
 export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{privateMode?:boolean;syncCode?:string;api?:string}={}){
  const key=privateMode?KEY+":private:"+(parseSyncCode(syncCode)?.id??"local"):KEY;
  const ready=privateMode&&!!parseSyncCode(syncCode)&&!!api;
@@ -60,11 +61,11 @@ export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{
   if(view!=="all")return;
   const ac=new AbortController();setLoading(true);setError("");setCatalog([]);setNext(false);
   async function load(){try{
-   const res=await fetch("https://api.jikan.moe/v4/seasons/"+year+"/"+season+"?sfw=true&page="+page,{signal:ac.signal});
-   if(!res.ok)throw Error(res.status===429?"Too many requests. Try again in a minute.":"Season catalog unavailable.");
+   const res=await fetch(MAL_CATALOG+"/api/seasonal?year="+year+"&season="+season+"&page="+page,{signal:ac.signal});
+   if(!res.ok)throw Error(res.status===429?"Too many requests. Try again in a minute.":res.status===404?"The seasonal catalog endpoint is not deployed yet. Your choices are safe.":"Season catalog unavailable (HTTP "+res.status+").");
    const data=await res.json();if(!Array.isArray(data.data))throw Error("Invalid catalog response.");
-   if(!ac.signal.aborted){setCatalog([...new Map<number,Anime>(data.data.filter((x:any)=>Number.isSafeInteger(x?.mal_id)&&x.mal_id>0).map((x:any)=>[x.mal_id,mapAnime(x)])).values()]);setNext(data.pagination?.has_next_page===true)}
-  }catch(e){if(!ac.signal.aborted)setError(e instanceof Error?e.message:"Catalog unavailable.")}
+   if(!ac.signal.aborted){setCatalog([...new Map<number,Anime>(data.data.map((x:any)=>x?.node).filter((x:any)=>Number.isSafeInteger(x?.id)&&x.id>0).map((x:any)=>[x.id,mapAnime(x)])).values()]);setNext(typeof data.paging?.next==="string"&&data.paging.next.length>0)}
+  }catch(e){if(!ac.signal.aborted)setError(e instanceof TypeError?"Could not connect to the seasonal catalog. Your saved choices are safe.":e instanceof Error?e.message:"Catalog unavailable.")}
   finally{if(!ac.signal.aborted)setLoading(false)}
   }void load();return()=>ac.abort();
  },[year,season,page,retry,view]);
@@ -113,7 +114,7 @@ export default function SeasonalPlanner({privateMode=false,syncCode="",api=""}:{
  <div className="seasonal-controls"><button type="button" aria-pressed={view==="all"} onClick={()=>{setView("all");setFilter("all")}}>Browse</button><button type="button" aria-pressed={view==="selected"} onClick={()=>{setView("selected");setFilter("all")}}>My selection ({selected.length})</button>
  <select aria-label="Filter selection" value={filter} onChange={e=>setFilter(e.target.value as "all"|Choice)}><option value="all">All statuses</option>{Object.entries(choices).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
  <input aria-label="Search visible anime" placeholder="Search visible titles" value={query} onChange={e=>setQuery(e.target.value)}/></div>
- <p className="seasonal-note">{privateMode?(ready?"Private selections sync in an independent encrypted record using your existing workspace code. Never published or sent to MAL.":"Private selections stored locally. Configure your workspace sync code in Settings to enable encrypted sync."):"Visitor selections are local to this browser only. To sync your own selections, open the private planner."} Catalog via <a href="https://jikan.moe/" target="_blank" rel="noopener noreferrer">Jikan</a>.</p>
+ <p className="seasonal-note">{privateMode?(ready?"Private selections sync in an independent encrypted record using your existing workspace code. Never published or sent to MAL.":"Private selections stored locally. Configure your workspace sync code in Settings to enable encrypted sync."):"Visitor selections are local to this browser only. To sync your own selections, open the private planner."} Catalog via <a href="https://myanimelist.net/anime/season" target="_blank" rel="noopener noreferrer">MyAnimeList public anime catalog</a>. No personal list access.</p>
  {privateMode&&<div className="seasonal-controls"><button type="button" disabled={!ready||syncBusy} onClick={()=>void sync()}>Sync choices</button>{syncStatus&&<span role="status" className="seasonal-note">{syncStatus}</span>}{conflict&&<><button type="button" disabled={syncBusy} onClick={()=>void sync("local")}>Prefer this device for conflicts</button><button type="button" disabled={syncBusy} onClick={()=>void sync("remote")}>Prefer cloud for conflicts</button></>}</div>}
  <div className="seasonal-controls"><button type="button" onClick={backup}><Download size={15}/> Export choices</button><label className="seasonal-import"><Upload size={15}/> Import choices<input aria-label="Import planner backup" type="file" disabled={syncBusy} accept="application/json,.json" onChange={e=>{void restore(e.target.files?.[0]);e.target.value=""}}/></label></div>
  {notice&&<p role="status" className="seasonal-note">{notice}</p>}

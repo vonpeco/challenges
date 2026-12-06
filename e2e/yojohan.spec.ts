@@ -6,7 +6,7 @@ test.describe("Android navigation", () => {
 
   test("keeps all sections and quick access reachable", async ({ page }) => {
     await page.route("**/api/animelist?**", route => route.fulfill({ json: { data: [], paging: {} } }));
-    await page.route("https://api.jikan.moe/v4/seasons/**", route => route.fulfill({json:{data:[],pagination:{has_next_page:false}}}));
+    await page.route("**/api/seasonal?**", route => route.fulfill({json:{data:[],paging:{}}}));
     await page.goto("./");
     await expect(page).toHaveTitle("yojohan.");
     await expect(page.locator(".brand [lang=ja]")).toHaveText("四畳半");

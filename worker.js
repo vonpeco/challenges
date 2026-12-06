@@ -118,7 +118,19 @@ export default {
     if (!env.MAL_CLIENT_ID) return json({ error: "Falta configurar MAL_CLIENT_ID en Cloudflare Worker Secrets." }, 500, origin);
 
     let endpoint;
-    if (incoming.pathname === "/api/animelist") {
+    if (incoming.pathname === "/api/seasonal") {
+      const year = incoming.searchParams.get("year") || "";
+      const season = incoming.searchParams.get("season") || "";
+      const page = incoming.searchParams.get("page") || "1";
+      if (!/^\d{4}$/.test(year) || Number(year)<1960 || Number(year)>2100 ||
+          !["winter","spring","summer","fall"].includes(season) || !/^\d{1,3}$/.test(page) || Number(page)<1)
+        return json({error:"Invalid season or page."},400,origin);
+      endpoint = new URL(MAL_API + "/anime/season/" + year + "/" + season);
+      endpoint.searchParams.set("fields","id,title,main_picture,media_type,num_episodes,studios,genres,source,synopsis,start_date");
+      endpoint.searchParams.set("limit","25");
+      endpoint.searchParams.set("offset",String((Number(page)-1)*25));
+      endpoint.searchParams.set("sort","anime_num_list_users");
+    } else if (incoming.pathname === "/api/animelist") {
       const user = incoming.searchParams.get("user");
       if (!user || !/^[A-Za-z0-9_-]{1,30}$/.test(user)) return json({ error: "Usuario de MAL inválido." }, 400, origin);
       const offset = Math.max(0, Number.parseInt(incoming.searchParams.get("offset") || "0", 10) || 0);
