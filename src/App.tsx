@@ -1,6 +1,7 @@
 import Schedule from "./Schedule";
 import SeasonalPlanner from "./SeasonalPlanner";
-import { CalendarRange, CalendarDays, ChartNoAxesColumn, House, Mail, Newspaper, Settings, SlidersHorizontal, Trophy, Upload, type LucideIcon } from "lucide-react";
+import { Trophy, House, Settings, SlidersHorizontal, Upload, type LucideIcon } from "lucide-react";
+import { FeedIcon, ChallengesIcon, ScheduleIcon, SeasonalIcon, AskIcon, StatisticsIcon } from "./NavigationIcons";
 import { Brand, BRAND_TAGLINE } from "./Brand";
 import {readBackupHistory,saveBackupCheckpoint,type WorkspaceCheckpoint} from "./backupHistory";
 import { normalizeCandidateAnimeIds, validCandidateAnimeIds } from "./criteriaPacks.js";
@@ -37,14 +38,14 @@ type CommandProfile = { id:string; name:string; description?:string };
 type QuickCommand = { id:string; name:string; action:CommandAction; target?:Section; scope:"global"|"profile"; profileId?:string; favorite:boolean; payload?:string };
 type CloudConflict = { version:number; record:CloudWorkspaceRecord };
 const sections: { name: Section; Icon: LucideIcon }[] = [
-  { name: "Schedule", Icon: CalendarDays },
-  { name: "Seasonal", Icon: CalendarRange },
-  { name: "Anime Feed", Icon: Newspaper },
-  { name: "Ask Peco", Icon: Mail },
+  { name: "Schedule", Icon: ScheduleIcon },
+  { name: "Seasonal", Icon: SeasonalIcon },
+  { name: "Anime Feed", Icon: FeedIcon },
+  { name: "Ask Peco", Icon: AskIcon },
   { name: "Dashboard", Icon: House },
   { name: "Config", Icon: SlidersHorizontal },
-  { name: "Challenges", Icon: Trophy },
-  { name: "Stats", Icon: ChartNoAxesColumn },
+  { name: "Challenges", Icon: ChallengesIcon },
+  { name: "Stats", Icon: StatisticsIcon },
   { name: "Import", Icon: Upload },
   { name: "Settings", Icon: Settings }
 ];

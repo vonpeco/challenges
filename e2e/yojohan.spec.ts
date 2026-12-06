@@ -71,3 +71,24 @@ test("public deep links resolve the brand and existing PWA identity", async ({ p
     scope: "./"
   });
 });
+
+test("public outline icons remain distinct, accessible and aligned",async({page})=>{
+ await page.setViewportSize({width:1280,height:900});
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("https://jikan.lucashdo.com/v1/seasons/**",r=>r.fulfill({json:{data:[],meta:{}}}));
+ await page.goto("./share/vonpeco-challenges");
+ const nav=page.getByRole("navigation",{name:"Secciones"});
+ const buttons=nav.getByRole("button");
+ await expect(buttons).toHaveCount(7);
+ const icons=await buttons.locator("svg").evaluateAll(els=>els.map(el=>({markup:el.innerHTML,hidden:el.getAttribute("aria-hidden"),width:el.getBoundingClientRect().width})));
+ expect(new Set(icons.map(x=>x.markup)).size).toBe(7);
+ expect(icons.every(x=>x.hidden==="true"&&x.width===28)).toBe(true);
+ const seasonal=nav.getByRole("button",{name:"Seasonal Planner",exact:true});
+ await seasonal.click();await expect(seasonal).toHaveAttribute("aria-pressed","true");
+ await expect(seasonal).toHaveCSS("border-top-color","rgb(165, 117, 217)");
+ const bounds=await seasonal.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector("span")!.getBoundingClientRect();return t.right<=b.right&&t.left>=b.left});
+ expect(bounds).toBe(true);
+ await page.setViewportSize({width:390,height:844});
+ await expect(seasonal).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
