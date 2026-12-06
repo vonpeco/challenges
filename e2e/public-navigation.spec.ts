@@ -1,0 +1,27 @@
+import { test, expect } from "@playwright/test";
+test("Public menu collapse keeps the same content and menu track bounds",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.route("**/api/publication?*",r=>r.fulfill({json:{publication:{challenges:[],feedPosts:[]}}}));
+ await page.route("**/api/animelist?*",r=>r.fulfill({json:{data:[],paging:{}}}));
+ await page.goto("/share/vonpeco-challenges");
+ const nav=page.getByRole("navigation",{name:"Secciones"});
+ const content=page.locator(".public-section-content");
+ const toggle=nav.getByRole("button",{name:"Contraer menú"});
+ await expect(toggle).toBeVisible();
+ const before=await content.boundingBox(), navBefore=await nav.boundingBox();
+ await toggle.click();
+ await expect(nav.getByRole("button",{name:"Expandir menú"})).toHaveAttribute("aria-expanded","false");
+ await expect(nav.getByRole("button",{name:"Feed",exact:true})).toBeVisible();
+ await expect(nav.getByRole("button",{name:"Feed",exact:true}).locator("span")).toBeHidden();
+ const after=await content.boundingBox(),navAfter=await nav.boundingBox();
+ expect(after?.x).toBe(before?.x);expect(after?.width).toBe(before?.width);expect(navAfter?.width).toBe(navBefore?.width);
+ await nav.getByRole("button",{name:"Challenges",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Challenges",exact:true})).toBeVisible();
+ expect((await content.boundingBox())?.x).toBe(before?.x);
+ await nav.getByRole("button",{name:"Expandir menú"}).click();
+ await expect(nav.getByRole("button",{name:"Feed",exact:true}).locator("span")).toBeVisible();
+ expect((await content.boundingBox())?.x).toBe(before?.x);
+ await page.setViewportSize({width:390,height:844});
+ await expect(nav.getByRole("button",{name:"Contraer menú"})).toBeHidden();
+ await expect(nav.getByRole("button",{name:"Feed",exact:true}).locator("span")).toBeVisible();
+});
