@@ -383,3 +383,6 @@ html:has(.public-layout){scrollbar-gutter:stable both-edges}
 /* Six public destinations, without changing the desktop rail. */
 @media(max-width:900px){.public-shell .public-section-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}.public-shell .public-section-nav button{padding-inline:1px;min-width:0}.public-shell .public-section-nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:400px){.public-shell .public-section-nav button{font-size:9px}}
+
+/* Seven destinations: keep the bottom navigation horizontally scrollable on small screens. */
+@media(max-width:900px){.public-shell .public-section-nav{grid-template-columns:repeat(7,minmax(58px,1fr));overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}.public-shell .public-section-nav button{min-width:0}}

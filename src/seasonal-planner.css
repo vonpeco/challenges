@@ -1,0 +1,31 @@
+.seasonal-planner{min-width:0;display:grid;gap:13px;color:#eeeaf4}
+.seasonal-planner .public-section-heading{margin-bottom:0}
+.seasonal-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.seasonal-controls label{display:grid;gap:4px;font-size:11px;color:var(--yo-muted)}
+.seasonal-planner :is(button,select,input){background:var(--yo-control);border:1px solid var(--yo-border);color:#eeeaf4;border-radius:6px;padding:8px;font-size:12px;min-width:0;max-width:100%}
+.seasonal-controls input[type=number]{width:83px}
+.seasonal-controls button,.seasonal-pagination button{display:flex;align-items:center;gap:5px}
+.seasonal-controls button[aria-pressed=true]{background:#30253e;color:var(--yo-violet-light);border-color:var(--yo-violet)}
+.seasonal-controls .seasonal-import{display:flex;align-items:center;gap:5px;padding:8px;border:1px solid var(--yo-border);border-radius:6px;background:var(--yo-control);color:#eeeaf4;cursor:pointer;position:relative;overflow:hidden}
+.seasonal-import input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.seasonal-note{font-size:11px;line-height:1.5;color:var(--yo-muted);margin:0}
+.seasonal-note a,.seasonal-title{color:var(--yo-violet-light);text-decoration:none}
+.seasonal-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seasonal-summary>div{display:grid;gap:4px;text-align:center;padding:12px 5px;background:#191720;border-radius:6px}
+.seasonal-summary strong{font:600 25px/1 var(--yo-heading);color:var(--yo-violet-light)}
+.seasonal-summary span{font-size:11px;color:var(--yo-muted)}
+.seasonal-list{display:grid;gap:10px}
+.seasonal-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--yo-border);border-radius:6px;align-items:start}
+.seasonal-cover{width:100%;aspect-ratio:2/3;border-radius:4px;background:#30253e;overflow:hidden}
+.seasonal-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.seasonal-info{min-width:0;display:grid;gap:5px;justify-items:start}
+.seasonal-title{font:600 16px/1.3 var(--yo-heading);overflow-wrap:anywhere}
+.seasonal-info p{margin:0;font-size:12px;color:var(--yo-muted);overflow-wrap:anywhere}
+.seasonal-info details{font-size:11px;color:var(--yo-muted)}
+.seasonal-info details p{margin-top:6px;line-height:1.5}
+.seasonal-info select{margin:3px 0}
+.seasonal-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.seasonal-pagination button:disabled{opacity:.45;cursor:default}
+@media(max-width:600px){.seasonal-card{grid-template-columns:78px minmax(0,1fr);gap:9px}.seasonal-title{font-size:14px}}
+
+.seasonal-planner{--yo-heading:inherit;--yo-muted:#b3aabd;--yo-violet:#a575d9;--yo-violet-light:#c8a6f5;--yo-control:#191720;--yo-border:#332c40}

@@ -6,6 +6,7 @@ test.describe("Android navigation", () => {
 
   test("keeps all sections and quick access reachable", async ({ page }) => {
     await page.route("**/api/animelist?**", route => route.fulfill({ json: { data: [], paging: {} } }));
+    await page.route("https://api.jikan.moe/v4/seasons/**", route => route.fulfill({json:{data:[],pagination:{has_next_page:false}}}));
     await page.goto("./");
     await expect(page).toHaveTitle("yojohan.");
     await expect(page.locator(".brand [lang=ja]")).toHaveText("四畳半");
@@ -17,7 +18,7 @@ test.describe("Android navigation", () => {
     const quickBounds = (await quickAccess.boundingBox())!;
     expect(quickBounds.y + quickBounds.height).toBeLessThan(navBounds.y);
 
-    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule"];
+    const sections = ["Anime Feed", "Ask Peco", "Dashboard", "Config", "Challenges", "Stats", "Import", "Settings", "Schedule", "Seasonal"];
     await expect(navigation.getByRole("button")).toHaveCount(sections.length);
     for (const section of sections) {
       const button = navigation.getByRole("button", { name: section, exact: true });
