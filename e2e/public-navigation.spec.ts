@@ -99,6 +99,7 @@ test("a failed inline X video switches to the embedded X player", async ({page})
   await expect(page.locator('iframe[title="Reproductor de X"]')).toHaveAttribute("src", new RegExp("id=" + id));
   const player = page.locator('iframe[title="Reproductor de X"]');
   await expect(player).toHaveAttribute("scrolling", "no");
+  await expect(player).toHaveAttribute("src", /[?&]theme=light(?:&|$)/);
   await expect(player).toHaveCSS("height", "762px");
   const viewport = page.locator(".feed-x-video-viewport");
   for (const width of [1280, 390, 320]) {
